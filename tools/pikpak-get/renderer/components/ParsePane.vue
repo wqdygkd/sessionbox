@@ -31,6 +31,8 @@ function onSortChange(value: string): void {
 }
 
 const parseResult = computed(() => store.parse)
+/** 当前选中的分享正在解析（且有结果还没到）时，右侧先显示解析中，别显示「未选择」 */
+const parsingCurrent = computed(() => Boolean(store.parsingLinkId) && store.parsingLinkId === store.selectedLinkId && !parseResult.value)
 const selectedCount = computed(() => store.selectedCount)
 const selectedFileIds = computed(() => store.selectedFileIds)
 const selectedBytes = computed(() => store.selectedBytes)
@@ -40,12 +42,31 @@ const allSelected = computed(() => files.value.length > 0 && files.value.every(n
 
 const allNodes = computed(() => parseResult.value?.nodes ?? [])
 const childrenByParent = computed(() => groupPikpakNodes(allNodes.value, store.sortKey, store.sortDesc))
+
+/** 已在下载队列里的文件 → 「正在下」/「排队中」 */
+const marks = computed(() => store.downloadMarks)
+
+/** 每个文件夹下已入队的文件数（顺父链累加），折叠时也能看出里面有东西在排队 */
+const queuedByFolder = computed(() => {
+  const counts = new Map<string, number>()
+  const meta = new Map(allNodes.value.map(node => [node.id, node]))
+  for (const nodeId of marks.value.keys()) {
+    const node = meta.get(nodeId)
+    if (!node || node.isFolder) continue
+    let parentId = node.parentId
+    while (parentId) {
+      counts.set(parentId, (counts.get(parentId) ?? 0) + 1)
+      parentId = meta.get(parentId)?.parentId ?? ''
+    }
+  }
+  return counts
+})
 const collapsedFolders = ref<Set<string>>(new Set())
 const visibleNodes = computed(() => {
-  const result: Array<{ node: PikpakGetNode, depth: number }> = []
+  const result: Array<{ node: PikpakGetNode, depth: number, state: 'running' | 'queued' | null }> = []
   const visit = (parentId: string, depth: number): void => {
     for (const node of childrenByParent.value.get(parentId) ?? []) {
-      result.push({ node, depth })
+      result.push({ node, depth, state: node.isFolder ? null : (marks.value.get(node.id) ?? null) })
       if (node.isFolder && !collapsedFolders.value.has(node.id)) visit(node.id, depth + 1)
     }
   }
@@ -194,6 +215,7 @@ async function downloadSelected(): Promise<void> {
           <span v-if="parseResult.parsedAt" class="title-meta">· 解析于 {{ formatTime(parseResult.parsedAt) }}</span>
           <span v-if="selectedCount" class="title-meta selected">· 已选 {{ selectedCount }} · {{ humanPikpakBytes(selectedBytes) }}</span>
         </template>
+        <span v-else-if="parsingCurrent" class="title-text">正在解析…</span>
         <span v-else class="title-text">未选择分享链接</span>
       </div>
 
@@ -241,6 +263,13 @@ async function downloadSelected(): Promise<void> {
 
     <div v-if="!parseResult" class="parse-empty">
       <UiEmpty
+        v-if="parsingCurrent"
+        title="正在解析分享链接"
+        text="正在读取这份分享的文件清单，解析完就会显示在这里。"
+        center
+      />
+      <UiEmpty
+        v-else
         title="选择分享链接"
         text="在左侧「分享链接」里点选一条，解析出的文件会显示在这里，勾选后即可下载。"
         center
@@ -248,7 +277,7 @@ async function downloadSelected(): Promise<void> {
     </div>
 
     <div v-else class="file-tree">
-      <template v-for="{ node, depth } in visibleNodes" :key="node.id">
+      <template v-for="{ node, depth, state } in visibleNodes" :key="node.id">
         <div
           v-if="node.isFolder"
           class="folder-row"
@@ -260,6 +289,14 @@ async function downloadSelected(): Promise<void> {
           />
           <span class="folder-caret" @click="toggleFolder(node.id)">{{ collapsedFolders.has(node.id) ? '▸' : '▾' }}</span>
           <span class="folder-name mono" @click="toggleFolder(node.id)">{{ node.name }}</span>
+          <span
+            v-if="queuedByFolder.get(node.id)"
+            class="queue-mark"
+            :title="`该文件夹内有 ${queuedByFolder.get(node.id)} 个文件已加入下载队列`"
+          >
+            <UiStatusTag />
+            {{ queuedByFolder.get(node.id) }} 个已入队
+          </span>
           <span class="file-size mono">{{ humanPikpakBytes(node.size) }}</span>
           <UiIconButton class="row-copy" icon="copy" :size="22" label="复制文件夹名" @click.stop="copyName(node)" />
         </div>
@@ -280,6 +317,15 @@ async function downloadSelected(): Promise<void> {
               :title="node.exists ? '已下载' : '已下载但文件缺失（可删除记录重新下载）'"
             >
               {{ node.exists ? '✓' : '!' }}
+            </span>
+            <span
+              v-if="state"
+              class="queue-mark"
+              :class="`is-${state}`"
+              :title="state === 'running' ? '正在下载这个文件' : '已加入下载队列，还没轮到'"
+            >
+              <UiStatusTag :pulsing="state === 'running'" />
+              {{ state === 'running' ? '下载中' : '排队中' }}
             </span>
             <span class="file-size mono">{{ humanPikpakBytes(node.size) }}</span>
           </div>
@@ -463,6 +509,22 @@ async function downloadSelected(): Promise<void> {
 
   &.is-missing {
     color: var(--color-warning);
+  }
+}
+
+/* 已入队的标记：彩色点 + 中性色小字（DESIGN §3：品牌色不做 11–14px 文字，
+   所以「下载中 / 排队中」的区分靠点是否呼吸，文字保持次级色） */
+.queue-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+
+  &.is-running {
+    color: var(--color-text-secondary);
   }
 }
 

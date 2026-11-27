@@ -67,6 +67,23 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
   /** 已勾选文件的下载顺序：界面看到什么次序，就按什么次序下 */
   const selectedDownloadOrder = computed(() => orderedFileIds.value.filter(id => selectedFileIds.value.includes(id)))
 
+  /** 活跃任务里的文件：nodeId → 「正在下」/「排队中」，供左侧解析树打标记 */
+  const downloadMarks = computed(() => {
+    const marks = new Map<string, 'running' | 'queued'>()
+    for (const task of tasks.value) {
+      if (task.status !== 'queued' && task.status !== 'running' && task.status !== 'cancelling') continue
+      // fileIds 是任务计划（含还没轮到的文件）；老任务 / 全选任务退回按 files 记录取键
+      const ids = task.fileIds?.length ? task.fileIds : Object.keys(task.files)
+      for (const id of ids) {
+        // 同一个文件若已在另一任务里「正在下」，优先级高于排队
+        if (marks.get(id) === 'running') continue
+        const running = task.status === 'running' && task.currentFile === id
+        marks.set(id, running ? 'running' : 'queued')
+      }
+    }
+    return marks
+  })
+
   function setSortKey(key: PikpakGetNodeSortKey): void {
     sortKey.value = key
     sortDesc.value = key === 'size'
@@ -182,20 +199,34 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     await refreshLinks()
   }
 
+  /** 解析请求序号：快速点选不同分享时只采纳最后一次，避免先发后到的旧结果覆盖新分享 */
+  let parseSeq = 0
+
   async function parseLink(linkId: string, force = false): Promise<void> {
+    const seq = ++parseSeq
+    // 切到另一条分享时立刻清空右侧：解析要等一次 walk_share 往返，
+    // 期间继续挂着上一个分享的文件树，会让人以为「点了没反应」。
+    // 同一条分享的「重新解析」保留旧内容，避免闪空。
+    if (parse.value && parse.value.linkId !== linkId) {
+      parse.value = null
+      selectedFileIds.value = []
+    }
     parsingLinkId.value = linkId
     selectedLinkId.value = linkId
     error.value = ''
     try {
       const result = await invoke<PikpakGetParseResult>(channels().LINKS_PARSE, linkId, force)
+      if (seq !== parseSeq) return
       // 解析结果缺 linkId（引擎契约漂移 / 旧版 NAS 镜像）时回填请求用的 id，
       // 否则后续「重新解析 / 删除记录 / 下载选中」会拿 undefined 撞主进程的 ID 校验。
       parse.value = { ...result, linkId: result.linkId || linkId }
       selectedFileIds.value = []
     } catch (cause) {
+      if (seq !== parseSeq) return
       fail(cause)
     } finally {
-      parsingLinkId.value = null
+      // 只有最后一次请求能收尾，否则旧请求会提前关掉新请求的解析中状态
+      if (seq === parseSeq) parsingLinkId.value = null
     }
   }
 
@@ -338,6 +369,7 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     selectedCount,
     selectedBytes,
     selectedDownloadOrder,
+    downloadMarks,
     setSortKey,
     toggleSortDesc,
     init,
