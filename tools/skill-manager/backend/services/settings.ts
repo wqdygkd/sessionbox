@@ -1,4 +1,4 @@
-import type { SkillManagerSettings } from '../../../../shared/skill-manager.ts'
+import type { SkillManagerSettings } from '../../shared/skill-manager.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 
 export const DEFAULT_SKILL_MANAGER_SETTINGS: SkillManagerSettings = {

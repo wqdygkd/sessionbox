@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { PikpakGetEngineMode, PikpakGetExport } from '../../../../shared/pikpak-get'
+import type { PikpakGetEngineMode, PikpakGetExport } from '../../shared/pikpak-get'
 import { toast } from 'vue-sonner'
-import { humanPikpakBytes } from '../../../../shared/pikpak-get'
+import { humanPikpakBytes } from '../../shared/pikpak-get'
 import { usePikpakGetStore } from '../stores/pikpakGetStore'
 
 const store = usePikpakGetStore()

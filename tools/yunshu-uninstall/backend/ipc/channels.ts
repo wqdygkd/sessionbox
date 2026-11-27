@@ -2,7 +2,7 @@
  * 云枢卸载 IPC 通道表。
  * 通道字符串集中定义在 shared，preload 与主进程共用，避免两侧漂移。
  */
-import { YUNSHU_UNINSTALL_CHANNELS } from '../../../../shared/yunshu-uninstall.ts'
+import { YUNSHU_UNINSTALL_CHANNELS } from '../../shared/yunshu-uninstall.ts'
 
 export const YUNSHU_UNINSTALL_IPC_CHANNELS = {
   SCAN: YUNSHU_UNINSTALL_CHANNELS.SCAN,

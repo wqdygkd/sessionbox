@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PikpakGetLink } from '../../../../shared/pikpak-get'
+import type { PikpakGetLink } from '../../shared/pikpak-get'
 import { toast } from 'vue-sonner'
 import { usePikpakGetStore } from '../stores/pikpakGetStore'
 

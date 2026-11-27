@@ -4,7 +4,7 @@ import type {
   OfflinePackDownloadProgress,
   OfflinePackDownloadResult,
   OfflinePackSimpleDownloadRequest,
-} from '@shared/offline-pack'
+} from '../../shared/offline-pack'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'

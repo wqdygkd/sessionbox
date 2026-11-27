@@ -2,9 +2,9 @@ import type {
   CleanProgress,
   CleanResult,
   ResidueScan,
-} from '@shared/yunshu-uninstall'
+} from '../shared/yunshu-uninstall'
 import { createIpcHelpers } from '@renderer/shared/ipc/createIpcHelpers'
-import { YUNSHU_UNINSTALL_CHANNELS } from '@shared/yunshu-uninstall'
+import { YUNSHU_UNINSTALL_CHANNELS } from '../shared/yunshu-uninstall'
 
 const { invoke, on } = createIpcHelpers('yunshuUninstall', '云枢卸载')
 

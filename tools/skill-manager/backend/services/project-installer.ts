@@ -8,7 +8,7 @@ import type {
   SkillManagerRecord,
   SourceCatalog,
   SourceCatalogEntry,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import type { TrashEntry } from './executor.ts'
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, realpath, rm } from 'node:fs/promises'

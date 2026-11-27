@@ -1,9 +1,9 @@
-import type { FeatureBackgroundContext, FeatureDefinition } from '../../shell/types.ts'
 import type {
   InjectedScript,
   InterceptorRuleSummary,
   InterceptorTarget,
-} from '../../../../shared/interceptor.ts'
+} from '../../../../tools/interceptor/shared/interceptor.ts'
+import type { FeatureBackgroundContext, FeatureDefinition } from '../../shell/types.ts'
 import { registerPopupApi, reportProxyState } from './popup-api.ts'
 import { applyProxy, removeProxy, setBadge } from './proxy.ts'
 import {

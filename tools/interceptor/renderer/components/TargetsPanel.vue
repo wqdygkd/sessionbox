@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { InterceptorTarget } from '../../../../shared/interceptor'
+import type { InterceptorTarget } from '../../shared/interceptor'
 import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target'
 import { toast } from 'vue-sonner'
-import { parseTargetOrigin } from '../../../../shared/interceptor'
+import { parseTargetOrigin } from '../../shared/interceptor'
 import { useInterceptorStore } from '../stores/interceptorStore'
 
 const store = useInterceptorStore()

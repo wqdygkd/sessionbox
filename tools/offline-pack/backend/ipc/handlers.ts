@@ -2,7 +2,7 @@ import type {
   OfflinePackDockerDownloadRequest,
   OfflinePackDownloadRequest,
   OfflinePackSimpleDownloadRequest,
-} from '../../../../shared/offline-pack.ts'
+} from '../../shared/offline-pack.ts'
 // offline-pack 后端 IPC handler：把 6 类上游代理 + 统一下载能力经 safeHandle 暴露给渲染层。
 import { ipcMain, shell } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
@@ -15,7 +15,7 @@ import {
   normalizeGithubMirror,
   sanitizeDownloadFilename,
   unwrapGithubDownloadUrl,
-} from '../../../../shared/offline-pack.ts'
+} from '../../shared/offline-pack.ts'
 import { buildChromeDownloadUrl, CHROME_UA, getChromeDetail, searchChrome } from '../services/chrome-service.ts'
 import { downloadDockerImage, getManifest, getPlatforms, getTagList, getToken, searchImages } from '../services/docker-service.ts'
 import { buildEdgeDownloadUrl, EDGE_DOWNLOAD_USER_AGENT, getEdgeDetail, searchEdge } from '../services/edge-service.ts'

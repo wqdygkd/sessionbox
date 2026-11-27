@@ -2,7 +2,7 @@
 import { confirm } from '@renderer/shared/feedback'
 import { toast } from 'vue-sonner'
 import ToolFormSection from '../../../../renderer/shared/components/workspace/ToolFormSection.vue'
-import { OUTLOOK_DOMAINS } from '../../../../shared/outlook-register'
+import { OUTLOOK_DOMAINS } from '../../shared/outlook-register'
 import { useOutlookRegisterStore } from '../stores/outlookRegisterStore'
 import OutlookPasswordDialog from './OutlookPasswordDialog.vue'
 

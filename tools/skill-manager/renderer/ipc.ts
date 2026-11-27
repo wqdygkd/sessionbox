@@ -35,9 +35,9 @@ import type {
   UndoPlanRequest,
   UndoPlanResult,
   UpdatePlan,
-} from '@shared/skill-manager'
+} from '../shared/skill-manager'
 import { createIpcHelpers } from '@renderer/shared/ipc/createIpcHelpers'
-import { SKILL_MANAGER_CHANNELS } from '@shared/skill-manager'
+import { SKILL_MANAGER_CHANNELS } from '../shared/skill-manager'
 
 const { getApi, invoke } = createIpcHelpers('skillManager', '技能管理')
 

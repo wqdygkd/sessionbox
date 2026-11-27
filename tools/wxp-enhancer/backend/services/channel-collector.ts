@@ -1,4 +1,4 @@
-import type { WxpChannelTogglePayload } from '../../../../shared/wxp.ts'
+import type { WxpChannelTogglePayload } from '../../shared/wxp.ts'
 
 /**
  * 转发通道（链接中心）注入表达式：在 WXP 主页面里读医院 / 转发列表 / 通道端口，

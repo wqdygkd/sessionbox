@@ -3,7 +3,7 @@ import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target
 import { toast } from 'vue-sonner'
 import ToolFormPane from '../../../../renderer/shared/components/workspace/ToolFormPane.vue'
 import ToolSurface from '../../../../renderer/shared/components/workspace/ToolSurface.vue'
-import { humanPikpakBytes } from '../../../../shared/pikpak-get'
+import { humanPikpakBytes } from '../../shared/pikpak-get'
 import ConnectionAccountsPane from '../components/ConnectionAccountsPane.vue'
 import LinksPane from '../components/LinksPane.vue'
 import ParsePane from '../components/ParsePane.vue'

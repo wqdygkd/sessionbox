@@ -1,4 +1,4 @@
-import type { AdoptRequest, AdoptResult } from '../../../../shared/skill-manager.ts'
+import type { AdoptRequest, AdoptResult } from '../../shared/skill-manager.ts'
 import { adoptSkillCore } from './adopt-core.ts'
 import { getDefaultHistoryPath, getDefaultLockBackupRoot, getDefaultRegistryPath } from './installer.ts'
 import { scanInventory } from './scanner.ts'

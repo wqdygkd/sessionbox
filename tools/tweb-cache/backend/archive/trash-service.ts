@@ -1,6 +1,6 @@
 // 回收站（v4）：删除 = 目录整体移入 <assets>/tweb-cache/trash/<时间>_<peer>_<mid>/，
 // 写 trash.json（删除时间 / 原路径 / 到期时间）；恢复 = 原路径移回并重建媒体索引。
-import type { ArchiveMessageManifest, ArchiveMessageState, ArchiveTrashEntry } from '../../../../shared/media-archive.ts'
+import type { ArchiveMessageManifest, ArchiveMessageState, ArchiveTrashEntry } from '../../shared/media-archive.ts'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'

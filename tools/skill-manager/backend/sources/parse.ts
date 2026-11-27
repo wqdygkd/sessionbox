@@ -1,4 +1,4 @@
-import type { SkillSourceType } from '../../../../shared/skill-manager.ts'
+import type { SkillSourceType } from '../../shared/skill-manager.ts'
 import { homedir } from 'node:os'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

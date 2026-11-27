@@ -1,12 +1,12 @@
 // interceptor 配置存储（data/interceptor/config.json）：代理端口 + 处理名单。
 // 与规则/脚本分文件，便于用户手动查看与迁移。
-import type { InterceptorTarget } from '../../../../shared/interceptor.ts'
+import type { InterceptorTarget } from '../../shared/interceptor.ts'
 import type { InterceptorConfigData } from '../types.ts'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { logger } from '../../../../backend/utils/logger.ts'
-import { INTERCEPTOR_PROXY_PORT_MAX, INTERCEPTOR_PROXY_PORT_MIN, normalizeTargetHostInput, originOf, parseTargetOrigin } from '../../../../shared/interceptor.ts'
+import { INTERCEPTOR_PROXY_PORT_MAX, INTERCEPTOR_PROXY_PORT_MIN, normalizeTargetHostInput, originOf, parseTargetOrigin } from '../../shared/interceptor.ts'
 import { getInterceptorDataDirectory } from '../utils/paths.ts'
 
 const EMPTY_CONFIG: InterceptorConfigData = { proxyPort: null, targets: [] }

@@ -4,9 +4,9 @@ import type {
   FavoritesFile,
   FavoriteSnapshot,
   SkillOrigin,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
-import { skillOriginKey } from '../../../../shared/skill-manager.ts'
+import { skillOriginKey } from '../../shared/skill-manager.ts'
 
 export const DEFAULT_FAVORITE_CATEGORIES: FavoriteCategory[] = [
   { id: 'engineering', name: '开发规范', icon: 'code', order: 0, builtin: true },

@@ -1,16 +1,11 @@
-import { interceptorBackend } from '../tools/interceptor/backend/index.ts'
-import { offlinePackBackend } from '../tools/offline-pack/backend/index.ts'
-import { outlookRegisterBackend } from '../tools/outlook-register/backend/index.ts'
-import { pikpakGetBackend } from '../tools/pikpak-get/backend/index.ts'
-import { skillManagerBackend } from '../tools/skill-manager/backend/index.ts'
-import { twebCacheBackend } from '../tools/tweb-cache/backend/index.ts'
-import { workbuddy2apiPanelBackend } from '../tools/workbuddy2api-panel/backend/index.ts'
-import { wxpEnhancerBackend } from '../tools/wxp-enhancer/backend/index.ts'
-import { yunshuUninstallBackend } from '../tools/yunshu-uninstall/backend/index.ts'
+// 主进程工具后端注册表。
+// 具体清单由 `pnpm tools:sync` 按 packaging.config.json 生成到 ./tool-registry.generated.ts，
+// 本文件只保留对外契约（类型 + 稳定导出名），业务侧不要在这里手写 import。
+import { toolBackends as generatedToolBackends } from './tool-registry.generated.ts'
 
 export interface ToolBackend {
   initialize: () => void
   dispose?: () => Promise<void> | void
 }
 
-export const toolBackends: ToolBackend[] = [interceptorBackend, wxpEnhancerBackend, offlinePackBackend, outlookRegisterBackend, pikpakGetBackend, skillManagerBackend, twebCacheBackend, workbuddy2apiPanelBackend, yunshuUninstallBackend]
+export const toolBackends: ToolBackend[] = [...generatedToolBackends]

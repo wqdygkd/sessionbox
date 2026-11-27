@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
-import { WB2API_TOOL_ID } from '../../../../shared/workbuddy2api-panel.ts'
+import { WB2API_TOOL_ID } from '../../shared/workbuddy2api-panel.ts'
 
 /**
  * 配置层根：manifest / 面板设置 / 上游 run 目录（cwd、api_key、auths、上游自己的 data）。

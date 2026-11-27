@@ -6,17 +6,17 @@ import type {
   OfflinePackGithubRefsResult,
   OfflinePackGithubRelease,
   OfflinePackGithubResolveResult,
-} from '@shared/offline-pack'
+} from '../../shared/offline-pack'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
+import { computed, ref, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import {
   formatBytes,
   formatDateTime,
   githubSourceArchiveUrl,
   parseGithubUrl,
   sanitizeDownloadFilename,
-} from '@shared/offline-pack'
-import { computed, ref, watch } from 'vue'
-import { toast } from 'vue-sonner'
+} from '../../shared/offline-pack'
 import { getOfflinePackApi } from '../ipc'
 import DownloaderFrame from './DownloaderFrame.vue'
 import GithubArtifact from './GithubArtifact.vue'

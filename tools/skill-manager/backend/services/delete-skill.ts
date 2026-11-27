@@ -1,4 +1,4 @@
-import type { DeleteSkillRequest, DeleteSkillResult } from '../../../../shared/skill-manager.ts'
+import type { DeleteSkillRequest, DeleteSkillResult } from '../../shared/skill-manager.ts'
 import { deleteSkillCore } from './delete-skill-core.ts'
 import { getDefaultHistoryPath, getDefaultRegistryPath, getDefaultTrashRoot } from './installer.ts'
 import { scanInventory } from './scanner.ts'

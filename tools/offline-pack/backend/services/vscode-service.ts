@@ -1,6 +1,6 @@
 // VSCode Marketplace 代理：版本查询 + .vsix 直链生成。
-import type { OfflinePackVsCodeLinkResult, OfflinePackVsCodeQueryResult } from '../../../../shared/offline-pack.ts'
-import { isValidVsCodePackageId, isValidVsCodeVersion } from '../../../../shared/offline-pack.ts'
+import type { OfflinePackVsCodeLinkResult, OfflinePackVsCodeQueryResult } from '../../shared/offline-pack.ts'
+import { isValidVsCodePackageId, isValidVsCodeVersion } from '../../shared/offline-pack.ts'
 import { postJson } from '../utils/http.ts'
 
 const MARKETPLACE_URL = 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery'

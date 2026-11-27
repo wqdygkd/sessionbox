@@ -6,8 +6,8 @@ import type {
   WxpDataCache,
   WxpRunningState,
   WxpSettings,
-} from '../../../../shared/wxp'
-import { DEFAULT_WXP_SETTINGS } from '../../../../shared/wxp'
+} from '../../shared/wxp'
+import { DEFAULT_WXP_SETTINGS } from '../../shared/wxp'
 import { invokeWxpIpc, onWxpIpc, wxpIpcChannels } from '../ipc'
 
 interface WxpGetAllResult {

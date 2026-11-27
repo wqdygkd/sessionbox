@@ -2,7 +2,7 @@ import type {
   InterceptorRuleSummary,
   InterceptorTarget,
   RuleSource,
-} from '../../../../shared/interceptor.ts'
+} from '../../../../tools/interceptor/shared/interceptor.ts'
 import { interceptorState } from './state.ts'
 
 const TWO_LEVEL_SUFFIXES = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac'])
@@ -81,7 +81,7 @@ function localRuleScope(rule: InterceptorRuleSummary, host: string): 'global' | 
   return localHostMatchesPattern(pattern, host, rule.source?.operator) ? 'site' : null
 }
 
-export type LocalSiteInfo = {
+export interface LocalSiteInfo {
   targets: InterceptorTarget[]
   related: InterceptorTarget[]
   rules: Array<InterceptorRuleSummary & { scope: 'global' | 'site' }>

@@ -1,4 +1,4 @@
-import type { AdoptRequest, ApplyPlanRequest, CheckUpdatesRequest, FavoriteCategoryRequest, FavoriteToggleRequest, FavoriteUpdateRequest, InstallSkillsRequest, Inventory, PresetApplyRequest, PresetItem, PresetSaveRequest, PresetTarget, SetEnabledRequest, SkillManagerSettings, SkillOrigin, SkillState, UndoPlanRequest } from '../../../../shared/skill-manager.ts'
+import type { AdoptRequest, ApplyPlanRequest, CheckUpdatesRequest, FavoriteCategoryRequest, FavoriteToggleRequest, FavoriteUpdateRequest, InstallSkillsRequest, Inventory, PresetApplyRequest, PresetItem, PresetSaveRequest, PresetTarget, SetEnabledRequest, SkillManagerSettings, SkillOrigin, SkillState, UndoPlanRequest } from '../../shared/skill-manager.ts'
 import { ipcMain } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
 import { adoptSkill } from '../services/adopt.ts'

@@ -1,4 +1,4 @@
-import type { ExtensionToEdtMessage } from '../../../../shared/interceptor.ts'
+import type { ExtensionToEdtMessage } from '../../shared/interceptor.ts'
 import { Buffer } from 'node:buffer'
 import { decodeIncomingRaw } from './ws-envelope.ts'
 

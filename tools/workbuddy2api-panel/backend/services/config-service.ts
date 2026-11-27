@@ -7,7 +7,7 @@ import {
   forceLocalListen,
   parseListenPort,
   WB2API_DEFAULT_PORT,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 import { readAppSettings, writeAppSettings } from '../store/settings-store.ts'
 import { getWb2apiConfigPath, getWb2apiCurrentDir, getWb2apiRunDir } from '../utils/paths.ts'
 

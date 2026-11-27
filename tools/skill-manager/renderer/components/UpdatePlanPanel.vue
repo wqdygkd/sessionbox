@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlanAction, PlanItem, UpdatePlan } from '@shared/skill-manager'
+import type { PlanAction, PlanItem, UpdatePlan } from '../../shared/skill-manager'
 
 const props = defineProps<{
   plan: UpdatePlan

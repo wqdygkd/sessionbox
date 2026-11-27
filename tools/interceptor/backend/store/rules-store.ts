@@ -1,5 +1,5 @@
 // interceptor 规则存储（data/interceptor/rules.json）。
-import type { InterceptorRule } from '../../../../shared/interceptor.ts'
+import type { InterceptorRule } from '../../shared/interceptor.ts'
 import path from 'node:path'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { logger } from '../../../../backend/utils/logger.ts'

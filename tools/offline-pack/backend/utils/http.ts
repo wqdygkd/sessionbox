@@ -6,7 +6,7 @@ import type { Buffer } from 'node:buffer'
 import { net } from 'electron'
 import { downloadToFile as downloadFile, readResponseBody } from '../../../../backend/utils/http-download.ts'
 import { logger } from '../../../../backend/utils/logger.ts'
-import { OFFLINE_PACK_USER_AGENT } from '../../../../shared/offline-pack.ts'
+import { OFFLINE_PACK_USER_AGENT } from '../../shared/offline-pack.ts'
 
 const DEFAULT_TIMEOUT_MS = 60_000
 

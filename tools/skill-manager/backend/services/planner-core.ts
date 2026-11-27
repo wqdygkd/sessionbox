@@ -16,7 +16,7 @@ import type {
   UndoPlanRequest,
   UndoPlanResult,
   UpdatePlan,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import type { TrashEntry } from './executor.ts'
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, rm } from 'node:fs/promises'

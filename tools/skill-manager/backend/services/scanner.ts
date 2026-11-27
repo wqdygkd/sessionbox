@@ -14,7 +14,7 @@ import type {
   SkillOrigin,
   SkillSourceType,
   SkillState,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { lstat, readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { readGlobalLock } from '../locks/global-lock.ts'

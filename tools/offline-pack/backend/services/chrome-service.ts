@@ -1,5 +1,5 @@
 // Chrome Web Store 代理：搜索 / 详情（HTML 抓取）+ CRX 下载 URL 构建。
-import type { OfflinePackChromeDetail, OfflinePackChromeSearchItem } from '../../../../shared/offline-pack.ts'
+import type { OfflinePackChromeDetail, OfflinePackChromeSearchItem } from '../../shared/offline-pack.ts'
 import { fetchText } from '../utils/http.ts'
 
 export const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'

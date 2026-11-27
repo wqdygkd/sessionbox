@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TrafficEntry, TrafficSummary } from '../../../../shared/interceptor'
+import type { TrafficEntry, TrafficSummary } from '../../shared/interceptor'
 import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target'
 import { confirm } from '@renderer/shared/feedback'
 import { useCopy } from '../../../../renderer/shared/composables/useClipboard'

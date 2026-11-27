@@ -1,4 +1,4 @@
-import type { SourceCatalog, SourceCatalogEntry } from '../../../../shared/skill-manager.ts'
+import type { SourceCatalog, SourceCatalogEntry } from '../../shared/skill-manager.ts'
 import type { ParsedSource } from './parse.ts'
 import { execFile } from 'node:child_process'
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'

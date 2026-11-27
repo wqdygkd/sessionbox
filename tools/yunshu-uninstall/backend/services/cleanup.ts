@@ -7,7 +7,7 @@
  *   合并成一个 bash 脚本，用一次 `osascript ... with administrator privileges` 执行，
  *   只弹一次系统密码框；移进废纸篓后再把属主交还给当前用户，免得清倒废纸篓要密码。
  */
-import type { CleanItemResult, CleanProgress, CleanResult, ResidueScan } from '../../../../shared/yunshu-uninstall.ts'
+import type { CleanItemResult, CleanProgress, CleanResult, ResidueScan } from '../../shared/yunshu-uninstall.ts'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, writeFile } from 'node:fs/promises'

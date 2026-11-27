@@ -6,7 +6,7 @@ import type {
   PresetApplyResult,
   PresetItem,
   ProjectLockFile,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { randomBytes } from 'node:crypto'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { readGlobalLock, writeGlobalLock } from '../locks/global-lock.ts'

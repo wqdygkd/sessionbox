@@ -9,7 +9,7 @@ import type {
   ProxyPortUpdateResult,
   TrafficEntry,
   TrafficSummary,
-} from '../../../../shared/interceptor'
+} from '../../shared/interceptor'
 import { defineStore } from 'pinia'
 import { getInterceptorApi } from '../ipc'
 

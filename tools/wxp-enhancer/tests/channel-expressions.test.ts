@@ -2,7 +2,7 @@
 // 通道注入表达式：文本级约束（禁反斜杠）+ 行为档（mock Vuex / fetch 跑真实序列化表达式）。
 // 覆盖「工具建通道（绑定租户 → 生成 → 轮询端口 → 还原租户）」与
 // 「WXP 侧建/关通道后工具读到的端口状态」两条链路。
-import type { WxpChannelLink, WxpChannelTogglePayload } from '../../../shared/wxp.ts'
+import type { WxpChannelLink, WxpChannelTogglePayload } from '../shared/wxp.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createContext, runInContext } from 'node:vm'

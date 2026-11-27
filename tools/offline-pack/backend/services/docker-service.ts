@@ -4,7 +4,7 @@ import type {
   OfflinePackDockerPlatform,
   OfflinePackDockerSearchItem,
   OfflinePackDownloadResult,
-} from '../../../../shared/offline-pack.ts'
+} from '../../shared/offline-pack.ts'
 import type { HttpOptions } from '../utils/http.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, rename, rm } from 'node:fs/promises'

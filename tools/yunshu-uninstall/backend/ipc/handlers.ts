@@ -4,7 +4,7 @@
  * 安全约定：渲染层只能提交「扫描产物里的 id」，主进程用自己缓存的那份扫描结果
  * 反查真实路径——渲染层永远无法让主进程删除一个没被扫描出来的路径。
  */
-import type { CleanRequest, ResidueScan } from '../../../../shared/yunshu-uninstall.ts'
+import type { CleanRequest, ResidueScan } from '../../shared/yunshu-uninstall.ts'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -12,7 +12,7 @@ import { ipcMain, shell } from 'electron'
 import { broadcastToWindows } from '../../../../backend/utils/broadcast.ts'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
 import { logger } from '../../../../backend/utils/logger.ts'
-import { YUNSHU_UNINSTALL_CHANNELS } from '../../../../shared/yunshu-uninstall.ts'
+import { YUNSHU_UNINSTALL_CHANNELS } from '../../shared/yunshu-uninstall.ts'
 import { cleanResidue } from '../services/cleanup.ts'
 import { scanResidue } from '../services/scan.ts'
 import { HOME } from '../services/targets.ts'

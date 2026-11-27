@@ -1,8 +1,8 @@
-import type { WxpDataCache } from '../../../../shared/wxp.ts'
+import type { WxpDataCache } from '../../shared/wxp.ts'
 import { resolveLayerPath, resolveLayerPathWithFallback } from '../../../../backend/utils/data-layers.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { openSecretDetailed, sealSecret } from '../../../../backend/utils/secret-box.ts'
-import { parseWxpCacheFile, serializeWxpCacheFile } from '../../../../shared/wxp-cache.ts'
+import { parseWxpCacheFile, serializeWxpCacheFile } from '../../shared/wxp-cache.ts'
 
 function getCachePath(): string {
   return resolveLayerPath('config', 'wxp-enhancer', 'data-cache.json')

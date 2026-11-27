@@ -9,12 +9,12 @@ import type {
   ArchiveLibraryEvent,
   ArchiveMessageStatusEntry,
   ArchivePrepareRequest,
-} from '../../../../shared/media-archive.ts'
+} from '../../shared/media-archive.ts'
 import type { SiteApiContext } from './site-server.ts'
 import { existsSync } from 'node:fs'
 import { shell } from 'electron'
 import { broadcastToWindows } from '../../../../backend/utils/broadcast.ts'
-import { TWEB_ARCHIVE_LIBRARY_EVENT_CHANNEL } from '../../../../shared/tweb-cache.ts'
+import { TWEB_ARCHIVE_LIBRARY_EVENT_CHANNEL } from '../../shared/tweb-cache.ts'
 import {
   appendArchiveAttachment,
   archiveMessageDir,

@@ -5,7 +5,7 @@
 //
 // 真实身份永远是 peer id：username 变了会跟着改名，但只做一次目录 rename + media-index 重写，
 // manifest 里的媒体路径是「相对消息目录」的（`media/<file>`），不随 peer 目录变化。
-import type { ArchiveMessagePeerSnapshot } from '../../../../shared/media-archive.ts'
+import type { ArchiveMessagePeerSnapshot } from '../../shared/media-archive.ts'
 import path from 'node:path'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { getArchiveConfigRoot } from './paths.ts'

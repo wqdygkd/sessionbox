@@ -8,7 +8,7 @@ import type {
   InjectedScript,
   InterceptorRuleSummary,
   InterceptorTarget,
-} from '../../../../shared/interceptor.ts'
+} from '../../shared/interceptor.ts'
 import { Buffer } from 'node:buffer'
 import { timingSafeEqual } from 'node:crypto'
 import { WebSocket, WebSocketServer } from 'ws'

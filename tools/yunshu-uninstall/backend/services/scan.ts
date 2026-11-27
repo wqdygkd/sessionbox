@@ -2,7 +2,7 @@
  * 扫描云枢 / eagleyun SASE 的残留：文件、launchd 服务、运行进程、根证书。
  * 全部只读；任何路径先过 isProtectedPath，命中即记录到 blocked 并跳过。
  */
-import type { ResidueItem, ResidueScan } from '../../../../shared/yunshu-uninstall.ts'
+import type { ResidueItem, ResidueScan } from '../../shared/yunshu-uninstall.ts'
 import { Buffer } from 'node:buffer'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'

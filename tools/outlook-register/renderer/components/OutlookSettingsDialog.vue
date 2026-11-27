@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { OutlookDomain } from '../../../../shared/outlook-register'
+import type { OutlookDomain } from '../../shared/outlook-register'
 import { toast } from 'vue-sonner'
-import { OUTLOOK_DOMAINS } from '../../../../shared/outlook-register'
+import { OUTLOOK_DOMAINS } from '../../shared/outlook-register'
 import { useOutlookRegisterStore } from '../stores/outlookRegisterStore'
 
 const open = defineModel<boolean>({ required: true })

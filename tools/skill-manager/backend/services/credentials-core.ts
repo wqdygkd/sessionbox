@@ -1,4 +1,4 @@
-import type { TokenHostView, TokenState } from '../../../../shared/skill-manager.ts'
+import type { TokenHostView, TokenState } from '../../shared/skill-manager.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 
 export interface StoredToken {

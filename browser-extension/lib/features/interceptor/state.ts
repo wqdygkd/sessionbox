@@ -2,9 +2,9 @@ import type {
   InjectedScript,
   InterceptorRuleSummary,
   InterceptorTarget,
-} from '../../../../shared/interceptor.ts'
+} from '../../../../tools/interceptor/shared/interceptor.ts'
 
-export type InterceptorBootstrap = {
+export interface InterceptorBootstrap {
   proxyPort?: number | null
   targets?: InterceptorTarget[]
   scripts?: InjectedScript[]
@@ -12,7 +12,7 @@ export type InterceptorBootstrap = {
   proxyDesired?: boolean | null
 }
 
-export type InterceptorModuleState = {
+export interface InterceptorModuleState {
   proxyPort: number | null
   targets: InterceptorTarget[]
   scripts: InjectedScript[]

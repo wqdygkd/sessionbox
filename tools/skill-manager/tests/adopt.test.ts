@@ -1,5 +1,5 @@
 /* eslint-disable test/no-import-node-test */
-import type { Scope, SkillManagerRecord } from '../../../shared/skill-manager.ts'
+import type { Scope, SkillManagerRecord } from '../shared/skill-manager.ts'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

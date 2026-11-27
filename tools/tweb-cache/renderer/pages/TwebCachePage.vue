@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ArchiveLibraryEntry, ArchiveTrashEntry } from '../../../../shared/media-archive'
+import type { ArchiveLibraryEntry, ArchiveTrashEntry } from '../../shared/media-archive'
 import type { TwebWebviewTag } from '../webview'
 import { isElectronEnvironment } from '@renderer/shared/environment'
 import { confirm } from '@renderer/shared/feedback'

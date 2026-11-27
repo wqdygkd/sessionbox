@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import { useCopy } from '../../../../renderer/shared/composables/useClipboard'
-import { INTERCEPTOR_PROXY_PORT_MAX, INTERCEPTOR_PROXY_PORT_MIN } from '../../../../shared/interceptor'
+import { INTERCEPTOR_PROXY_PORT_MAX, INTERCEPTOR_PROXY_PORT_MIN } from '../../shared/interceptor'
 import { useInterceptorStore } from '../stores/interceptorStore'
 
 const store = useInterceptorStore()

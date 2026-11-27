@@ -1,8 +1,8 @@
-import type { WxpSettings } from '../../../../shared/wxp.ts'
+import type { WxpSettings } from '../../shared/wxp.ts'
 import { existsSync } from 'node:fs'
 import { resolveLayerPath, resolveLayerPathWithFallback } from '../../../../backend/utils/data-layers.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
-import { DEFAULT_WXP_SETTINGS } from '../../../../shared/wxp.ts'
+import { DEFAULT_WXP_SETTINGS } from '../../shared/wxp.ts'
 
 interface WxpConfigFile {
   settings: WxpSettings

@@ -10,7 +10,7 @@ import type {
   InterceptorTargetPatch,
   TrafficEntry,
   TrafficSummary,
-} from '../../../../shared/interceptor.ts'
+} from '../../shared/interceptor.ts'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { chmod, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -28,7 +28,7 @@ import {
   parseTargetOrigin,
   RULE_TYPE_LABELS,
   toTrafficSummary,
-} from '../../../../shared/interceptor.ts'
+} from '../../shared/interceptor.ts'
 import { INTERCEPTOR_IPC_CHANNELS } from '../ipc/channels.ts'
 import { getConfigSnapshot, loadConfig, saveConfig, setProxyPort as setConfigProxyPort, setTargets } from '../store/config-store.ts'
 import { deleteRule, getRulesSnapshot, loadRules, upsertRule } from '../store/rules-store.ts'

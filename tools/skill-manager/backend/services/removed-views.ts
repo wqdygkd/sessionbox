@@ -1,4 +1,4 @@
-import type { RemovedSkillView, SkillManagerRecord } from '../../../../shared/skill-manager.ts'
+import type { RemovedSkillView, SkillManagerRecord } from '../../shared/skill-manager.ts'
 
 /** 从 registry 生成墓碑视图：removed 永久保留，installed 但目录/锁都不在的标 external。 */
 export function buildRemovedViews(

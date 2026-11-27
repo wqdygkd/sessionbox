@@ -7,8 +7,8 @@ import type {
   OfflinePackGithubRefsResult,
   OfflinePackGithubRelease,
   OfflinePackGithubResolveResult,
-} from '../../../../shared/offline-pack.ts'
-import { githubRawUrl, parseGithubUrl } from '../../../../shared/offline-pack.ts'
+} from '../../shared/offline-pack.ts'
+import { githubRawUrl, parseGithubUrl } from '../../shared/offline-pack.ts'
 import { fetchRaw } from '../utils/http.ts'
 
 const API_BASE = 'https://api.github.com'

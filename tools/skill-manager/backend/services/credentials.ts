@@ -1,4 +1,4 @@
-import type { TokenState } from '../../../../shared/skill-manager.ts'
+import type { TokenState } from '../../shared/skill-manager.ts'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
 import { openSecretDetailed, sealSecret } from '../../../../backend/utils/secret-box.ts'
 import {

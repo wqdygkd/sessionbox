@@ -3,8 +3,8 @@
 //   immutable / Vary / ETag / Last-Modified / Age。
 // - **不使用启发式新鲜度**（没有 max-age 就不本地复用），保守优先。
 // - 本地响应按 MIME 分类：图片整份复用；音视频只走单区间 Range（由 localMediaRangeEnabled 独立开关控制）。
-import type { ArchiveServeClass } from '../../../../shared/media-archive.ts'
-import { ARCHIVE_LOCAL_RESPONSE_MIME_PREFIX } from '../../../../shared/media-archive.ts'
+import type { ArchiveServeClass } from '../../shared/media-archive.ts'
+import { ARCHIVE_LOCAL_RESPONSE_MIME_PREFIX } from '../../shared/media-archive.ts'
 
 export interface ParsedCacheControl {
   raw?: string

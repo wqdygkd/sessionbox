@@ -1,4 +1,4 @@
-import type { ArchiveMessageStatusHint } from '../../../../shared/media-archive.ts'
+import type { ArchiveMessageStatusHint } from '../../shared/media-archive.ts'
 
 const MAX_STATUS_IDS = 500
 const MAX_STATUS_MEDIA_KEYS = 32

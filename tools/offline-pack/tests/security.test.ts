@@ -5,7 +5,7 @@ import {
   isAllowedMsStoreDownloadUrl,
   isValidVsCodePackageId,
   isValidVsCodeVersion,
-} from '../../../shared/offline-pack.ts'
+} from '../shared/offline-pack.ts'
 
 test('Microsoft Store 下载只允许微软域名', () => {
   assert.equal(isAllowedMsStoreDownloadUrl('https://software-static.download.prss.microsoft.com/a.appx'), true)

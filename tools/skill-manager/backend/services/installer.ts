@@ -1,4 +1,4 @@
-import type { InstallResult, InstallSkillsRequest } from '../../../../shared/skill-manager.ts'
+import type { InstallResult, InstallSkillsRequest } from '../../shared/skill-manager.ts'
 import type { InstallPaths } from './installer-core.ts'
 import type { ProjectInstallPaths } from './project-installer.ts'
 import { homedir } from 'node:os'

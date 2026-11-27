@@ -2,7 +2,7 @@
  * 技能管理 IPC 通道表。
  * 通道字符串集中定义在 shared，preload 与主进程共用，避免两侧漂移。
  */
-import { SKILL_MANAGER_CHANNELS } from '../../../../shared/skill-manager.ts'
+import { SKILL_MANAGER_CHANNELS } from '../../shared/skill-manager.ts'
 
 export const SKILL_MANAGER_IPC_CHANNELS = {
   GET_OVERVIEW: SKILL_MANAGER_CHANNELS.GET_OVERVIEW,

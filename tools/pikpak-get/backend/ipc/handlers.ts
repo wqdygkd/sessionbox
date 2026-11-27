@@ -2,7 +2,7 @@ import type {
   PikpakGetConnectionInput,
   PikpakGetExport,
   PikpakGetTaskInput,
-} from '../../../../shared/pikpak-get.ts'
+} from '../../shared/pikpak-get.ts'
 import { ipcMain } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
 import { getEngineFacade } from '../engine/adapter.ts'

@@ -1,4 +1,4 @@
-import type { InstallResult, Scope, SkillManagerRecord } from '../../../../shared/skill-manager.ts'
+import type { InstallResult, Scope, SkillManagerRecord } from '../../shared/skill-manager.ts'
 import type { InstallPaths } from './installer-core.ts'
 import type { ProjectInstallPaths } from './project-installer.ts'
 import { isAbsolute, resolve } from 'node:path'

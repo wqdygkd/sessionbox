@@ -7,7 +7,7 @@ import type {
   OutlookRegisterSettings,
   OutlookRegisterState,
   OutlookRevealedPassword,
-} from '../../../../shared/outlook-register'
+} from '../../shared/outlook-register'
 import { defineStore } from 'pinia'
 import { invokeOutlookRegisterIpc, outlookRegisterIpcChannels } from '../ipc'
 

@@ -1,4 +1,4 @@
-import type { SourceCatalog } from '../../../../shared/skill-manager.ts'
+import type { SourceCatalog } from '../../shared/skill-manager.ts'
 import { isAbsolute, relative } from 'node:path'
 
 /**

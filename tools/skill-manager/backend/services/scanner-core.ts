@@ -1,4 +1,4 @@
-import type { ProjectRecord, Scope } from '../../../../shared/skill-manager.ts'
+import type { ProjectRecord, Scope } from '../../shared/skill-manager.ts'
 import { createHash } from 'node:crypto'
 import { lstat, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'

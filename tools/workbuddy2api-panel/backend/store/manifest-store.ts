@@ -1,4 +1,4 @@
-import type { Wb2apiManifest } from '../../../../shared/workbuddy2api-panel.ts'
+import type { Wb2apiManifest } from '../../shared/workbuddy2api-panel.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { getWb2apiManifestPath } from '../utils/paths.ts'
 

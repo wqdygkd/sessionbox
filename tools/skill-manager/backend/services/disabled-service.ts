@@ -1,4 +1,4 @@
-import type { Scope, SetEnabledRequest, SetEnabledResult } from '../../../../shared/skill-manager.ts'
+import type { Scope, SetEnabledRequest, SetEnabledResult } from '../../shared/skill-manager.ts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { logger } from '../../../../backend/utils/logger.ts'

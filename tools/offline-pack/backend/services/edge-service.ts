@@ -1,6 +1,6 @@
 // Edge Add-ons 代理：搜索 / 详情（官方 JSON API）+ CRX 下载 URL 构建。
-import type { OfflinePackEdgeDetail, OfflinePackEdgeSearchItem } from '../../../../shared/offline-pack.ts'
-import { parseEdgeQuery } from '../../../../shared/offline-pack.ts'
+import type { OfflinePackEdgeDetail, OfflinePackEdgeSearchItem } from '../../shared/offline-pack.ts'
+import { parseEdgeQuery } from '../../shared/offline-pack.ts'
 import { fetchJson } from '../utils/http.ts'
 
 const EDGE_MARKET = 'US'

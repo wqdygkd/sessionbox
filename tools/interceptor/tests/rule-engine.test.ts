@@ -1,5 +1,5 @@
 /* eslint-disable test/no-import-node-test -- 使用 Node 内置 test runner */
-import type { InterceptorRule } from '../../../shared/interceptor.ts'
+import type { InterceptorRule } from '../shared/interceptor.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ruleMayMatchWithoutBody, ruleNeedsRequestBody } from '../backend/services/rule-engine.ts'

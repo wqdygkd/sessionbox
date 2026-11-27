@@ -10,9 +10,9 @@ import type {
   PikpakGetTask,
   PikpakGetTaskInput,
   PikpakGetWhoami,
-} from '../../../../shared/pikpak-get'
+} from '../../shared/pikpak-get'
 import { defineStore } from 'pinia'
-import { flattenPikpakNodes } from '../../../../shared/pikpak-get'
+import { flattenPikpakNodes } from '../../shared/pikpak-get'
 import { invokePikpakGetIpc, pikpakGetIpcChannels } from '../ipc'
 import { toIpcPayload } from '../ipc-payload'
 import { pollDelayMs } from '../poll-policy'

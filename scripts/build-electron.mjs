@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { resolveConfig, selectTools } from './lib/packaging.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -60,12 +61,24 @@ async function collectToolBackendEntries(dir) {
   return entries
 }
 
-// 工具后端入口按 tools/*/backend 动态发现：新增工具不需要在构建脚本里登记。
+// 工具后端入口按 tools/*/backend 动态发现，但只收 packaging.config.json 选中的工具：
+// 未被选中的工具连后端产物都不该出现在 dist-electron（打包开关不只是「界面上隐藏」）。
+// 用 `node scripts/build-electron.mjs --profile lite` 可临时按预设裁剪。
+const profileIndex = process.argv.indexOf('--profile')
+const profile = profileIndex >= 0 ? process.argv[profileIndex + 1] : undefined
+const selectedTools = new Set(selectTools(rootDir, resolveConfig(rootDir, profile)))
 const toolIds = (await readdir(path.join(rootDir, 'tools'), { withFileTypes: true }))
   .filter(dirent => dirent.isDirectory())
   .map(dirent => dirent.name)
+  .filter(id => selectedTools.has(id))
 const toolBackendEntries = (await Promise.all(
-  toolIds.map(toolId => collectToolBackendEntries(path.join(rootDir, 'tools', toolId, 'backend'))),
+  // 每个工具产出两处：backend/（后端逻辑）与 shared/（后端与前端共用的类型/纯函数）。
+  // shared/ 必须一起产出——后端源码用相对路径引它（如 ../../shared/x.ts），
+  // bundle:false 下不内联，漏产出就会在运行期 ERR_MODULE_NOT_FOUND。
+  toolIds.flatMap(toolId => [
+    collectToolBackendEntries(path.join(rootDir, 'tools', toolId, 'backend')),
+    collectToolBackendEntries(path.join(rootDir, 'tools', toolId, 'shared')),
+  ]),
 )).flat()
 
 // 主进程入口按 electron/*.ts 动态发现：`bundle: false` 下每个模块都必须自己出现在产物里

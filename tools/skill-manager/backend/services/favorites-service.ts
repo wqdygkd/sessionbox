@@ -3,8 +3,8 @@ import type {
   FavoritesView,
   FavoriteToggleRequest,
   FavoriteUpdateRequest,
-} from '../../../../shared/skill-manager.ts'
-import { skillOriginKey } from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
+import { skillOriginKey } from '../../shared/skill-manager.ts'
 import { scanInventoryWithDisabled } from './disabled-service.ts'
 import {
   deleteCategory,

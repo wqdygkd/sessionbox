@@ -3,7 +3,7 @@ import type {
   OutlookProfile,
   OutlookRegisterSettings,
   OutlookRegisterState,
-} from '../../../../shared/outlook-register.ts'
+} from '../../shared/outlook-register.ts'
 import type { OutlookAccountPatch, OutlookDraftPatch } from '../store/outlook-store.ts'
 import { ipcMain } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
@@ -15,7 +15,7 @@ import {
   normalizeOutlookPasswordOptions,
   OUTLOOK_MAILBOX_URL,
   outlookPartition,
-} from '../../../../shared/outlook-register.ts'
+} from '../../shared/outlook-register.ts'
 import {
   applyOutlookSettingsToAllSessions,
   normalizeOutlookProxy,

@@ -4,7 +4,7 @@ import type {
   RepoCatalogEntry,
   SourceCatalog,
   SourceCatalogEntry,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { isAbsolute, join } from 'node:path'
 import { scanInventory } from '../services/scanner.ts'
 import { SourceResolutionError } from './errors.ts'

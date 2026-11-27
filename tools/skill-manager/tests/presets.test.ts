@@ -4,11 +4,11 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { skillOriginKey } from '../../../shared/skill-manager.ts'
 import { emptyFavorites, readFavorites, setFavorite, writeFavorites } from '../backend/services/favorites.ts'
 import { applyPresetCore } from '../backend/services/preset-apply-core.ts'
 import { emptyPresets, readPresets, savePreset, writePresets } from '../backend/services/presets.ts'
 import { normalizeProjectPath } from '../backend/services/projects.ts'
+import { skillOriginKey } from '../shared/skill-manager.ts'
 
 const SOURCE = `---
 name: alpha

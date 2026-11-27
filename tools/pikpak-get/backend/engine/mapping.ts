@@ -10,7 +10,7 @@ import type {
   PikpakGetTask,
   PikpakGetTaskInput,
   PikpakGetWhoami,
-} from '../../../../shared/pikpak-get.ts'
+} from '../../shared/pikpak-get.ts'
 import type { PikpakAccountView } from './accounts.ts'
 import type { PikpakTask } from './engine.ts'
 import type { PikpakLink } from './links.ts'

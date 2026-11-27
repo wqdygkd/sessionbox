@@ -1,7 +1,7 @@
 // 动态脚本规则 → InjectedScript 编译：把规则的 source 条件编译为
 // ① 窄 chrome match pattern（注册范围）+ ② 代码外的运行时守卫（进页面前再校验一次
 // location 匹配），扩展侧 chrome.userScripts 通道原样复用；source 留空 = 应用于所有页面。
-import type { InjectedScript, InterceptorRule, RuleSource } from '../../../../shared/interceptor.ts'
+import type { InjectedScript, InterceptorRule, RuleSource } from '../../shared/interceptor.ts'
 import { wildcardToRegex } from './rule-engine.ts'
 
 const ALL_PAGES_MATCH = '*://*/*'

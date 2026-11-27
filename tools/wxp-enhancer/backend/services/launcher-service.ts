@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import process from 'node:process'
 import { promisify } from 'node:util'
 import { sleep } from '../../../../shared/sleep.ts'
-import { parseWxpExtraArgs } from '../../../../shared/wxp.ts'
+import { parseWxpExtraArgs } from '../../shared/wxp.ts'
 import { resolveExecutablePath } from '../utils/resolve-executable.ts'
 
 const execFileAsync = promisify(execFile)

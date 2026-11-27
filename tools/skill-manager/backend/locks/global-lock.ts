@@ -3,12 +3,12 @@ import type {
   GlobalLockFile,
   LockReadFailure,
   LockReadResult,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
-import { emptyGlobalLock, GLOBAL_LOCK_VERSION } from '../../../../shared/skill-manager.ts'
+import { emptyGlobalLock, GLOBAL_LOCK_VERSION } from '../../shared/skill-manager.ts'
 import { isRecord, readTextIfExists, stripBom } from './lock-file.ts'
 import { isSafeSkillKey } from './skill-name.ts'
 

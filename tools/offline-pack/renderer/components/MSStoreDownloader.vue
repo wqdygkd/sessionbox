@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { OfflinePackMsStoreFile, OfflinePackMsStoreResolveResult } from '@shared/offline-pack'
+import type { OfflinePackMsStoreFile, OfflinePackMsStoreResolveResult } from '../../shared/offline-pack'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
-import { formatDateTime } from '@shared/offline-pack'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { formatDateTime } from '../../shared/offline-pack'
 import { getOfflinePackApi } from '../ipc'
 import { useOfflinePackDownloadsStore } from '../stores/downloads'
 import DownloaderFrame from './DownloaderFrame.vue'

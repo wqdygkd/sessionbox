@@ -13,7 +13,7 @@ import {
   splitOutlookEmail,
   validateOutlookPassword,
   withOutlookDomain,
-} from '../../../shared/outlook-register.ts'
+} from '../shared/outlook-register.ts'
 
 test('generates a valid outlook identity', () => {
   const identity = generateOutlookIdentity('@outlook.com')

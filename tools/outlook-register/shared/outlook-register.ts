@@ -1,4 +1,4 @@
-import { OUTLOOK_REGISTER_PARTITION_PREFIX } from './webview.ts'
+import { OUTLOOK_REGISTER_PARTITION_PREFIX } from '../../../shared/webview.ts'
 
 export { OUTLOOK_REGISTER_PARTITION_PREFIX }
 

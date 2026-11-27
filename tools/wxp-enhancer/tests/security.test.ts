@@ -1,7 +1,7 @@
 /* eslint-disable test/no-import-node-test -- Node 内置 test runner */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assertWxpExtraArgs, parseWxpExtraArgs } from '../../../shared/wxp.ts'
+import { assertWxpExtraArgs, parseWxpExtraArgs } from '../shared/wxp.ts'
 
 test('WXP 额外参数分词与危险开关黑名单', () => {
   assert.deepEqual(parseWxpExtraArgs('--lang=zh-CN  "--foo bar"'), ['--lang=zh-CN', '--foo bar'])

@@ -1,6 +1,6 @@
 // Microsoft Store 解析：双源合并 —— 文件列表来自 store.rg-adguard.net，
 // 产品元数据来自 displaycatalog.mp.microsoft.com。任一成功即返回。
-import type { OfflinePackMsStoreFile, OfflinePackMsStoreResolveResult } from '../../../../shared/offline-pack.ts'
+import type { OfflinePackMsStoreFile, OfflinePackMsStoreResolveResult } from '../../shared/offline-pack.ts'
 import { fetchJson, postForm } from '../utils/http.ts'
 
 type RequestType = 'url' | 'ProductId' | 'PackageFamilyName' | 'CategoryId'

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { OutlookPasswordOptions } from '../../../../shared/outlook-register'
+import type { OutlookPasswordOptions } from '../../shared/outlook-register'
 import { toast } from 'vue-sonner'
 import {
   generateOutlookPassword,
   normalizeOutlookPasswordOptions,
   OUTLOOK_PASSWORD_LENGTHS,
   validateOutlookPassword,
-} from '../../../../shared/outlook-register'
+} from '../../shared/outlook-register'
 import { useOutlookRegisterStore } from '../stores/outlookRegisterStore'
 
 const emit = defineEmits<{

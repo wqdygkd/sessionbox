@@ -25,7 +25,7 @@ import type {
   ArchivePrepareResponse,
   ArchiveStatusVia,
   ArchiveThumbnailSnapshot,
-} from '../../../../shared/media-archive.ts'
+} from '../../shared/media-archive.ts'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, linkSync, statSync } from 'node:fs'

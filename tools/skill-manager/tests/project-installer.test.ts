@@ -5,11 +5,11 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { emptyProjectLock } from '../../../shared/skill-manager.ts'
 import { writeProjectLock } from '../backend/locks/project-lock.ts'
 import { hashSkillDirectory } from '../backend/services/hash.ts'
 import { installSkillsToProject } from '../backend/services/project-installer.ts'
 import { registerProject, unregisterProject } from '../backend/services/projects.ts'
+import { emptyProjectLock } from '../shared/skill-manager.ts'
 
 let root = ''
 let project = ''

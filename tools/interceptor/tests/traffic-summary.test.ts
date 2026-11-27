@@ -1,7 +1,7 @@
 /* eslint-disable test/no-import-node-test */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { toTrafficSummary } from '../../../shared/interceptor.ts'
+import { toTrafficSummary } from '../shared/interceptor.ts'
 
 test('流量摘要丢弃请求 / 响应头与正文', () => {
   const entry = {

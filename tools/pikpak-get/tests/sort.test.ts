@@ -1,8 +1,8 @@
 /* eslint-disable test/no-import-node-test -- Node 内置 test runner */
-import type { PikpakGetNode } from '../../../shared/pikpak-get.ts'
+import type { PikpakGetNode } from '../shared/pikpak-get.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { flattenPikpakNodes, groupPikpakNodes, pikpakNodeExtension, sortPikpakNodes } from '../../../shared/pikpak-get.ts'
+import { flattenPikpakNodes, groupPikpakNodes, pikpakNodeExtension, sortPikpakNodes } from '../shared/pikpak-get.ts'
 
 function node(id: string, name: string, size: number, isFolder = false): PikpakGetNode {
   return {

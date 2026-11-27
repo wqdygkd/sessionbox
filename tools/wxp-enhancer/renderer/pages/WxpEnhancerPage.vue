@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WxpChannelLink, WxpRunningStatus } from '../../../../shared/wxp'
+import type { WxpChannelLink, WxpRunningStatus } from '../../shared/wxp'
 import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target'
 import { isElectronEnvironment } from '@renderer/shared/environment'
 import { confirm } from '@renderer/shared/feedback'
@@ -9,8 +9,8 @@ import ToolFormPane from '../../../../renderer/shared/components/workspace/ToolF
 import ToolFormSection from '../../../../renderer/shared/components/workspace/ToolFormSection.vue'
 import ToolSurface from '../../../../renderer/shared/components/workspace/ToolSurface.vue'
 import { useCopy } from '../../../../renderer/shared/composables/useClipboard'
-import { DEFAULT_WXP_SETTINGS } from '../../../../shared/wxp'
-import { normalizeWxpLinkFavorites } from '../../../../shared/wxp-favorite'
+import { DEFAULT_WXP_SETTINGS } from '../../shared/wxp'
+import { normalizeWxpLinkFavorites } from '../../shared/wxp-favorite'
 import { useWxpEnhancerStore } from '../stores/wxpEnhancerStore'
 
 const store = useWxpEnhancerStore()

@@ -2,7 +2,7 @@ import type {
   Wb2apiPanelState,
   Wb2apiProgressEvent,
   Wb2apiReleaseSnapshot,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 import { access } from 'node:fs/promises'
 import { broadcastToWindows } from '../../../../backend/utils/broadcast.ts'
 import { logger } from '../../../../backend/utils/logger.ts'
@@ -10,7 +10,7 @@ import {
   buildWb2apiPanelUrl,
   buildWb2apiUpdateInfo,
   defaultWb2apiPanelState,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 import { WB2API_PANEL_IPC_CHANNELS } from '../ipc/channels.ts'
 import { readManifest } from '../store/manifest-store.ts'
 import { readAppSettings } from '../store/settings-store.ts'

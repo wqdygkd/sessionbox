@@ -1,5 +1,5 @@
-import type { WxpDataCache, WxpLinkFavorite } from '../../../../shared/wxp.ts'
-import { normalizeWxpLinkFavorites, sameWxpLinkFavorite } from '../../../../shared/wxp-favorite.ts'
+import type { WxpDataCache, WxpLinkFavorite } from '../../shared/wxp.ts'
+import { normalizeWxpLinkFavorites, sameWxpLinkFavorite } from '../../shared/wxp-favorite.ts'
 import { evaluateOnMainPage } from '../services/cdp-client.ts'
 import { dataCacheStore } from '../store/data-cache-store.ts'
 import { LINK_FAVORITES_KEY, LINK_FAVORITES_TS_KEY, LOGIN_PARAMS_KEY, SNAPSHOT_KEY } from './injection-source.ts'

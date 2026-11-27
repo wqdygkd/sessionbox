@@ -1,12 +1,12 @@
 // tweb-cache 的站点生命周期：把 `tweb/dist`（+ `tweb/public`）托管在**本工具专属的回环端口**上。
 // 站点实现与归档 API 由本工具后端的 archive/ 目录提供。
-import type { TwebCacheSiteInfo } from '../../../../shared/tweb-cache.ts'
+import type { TwebCacheSiteInfo } from '../../shared/tweb-cache.ts'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { app } from 'electron'
 import { logger } from '../../../../backend/utils/logger.ts'
-import { TWEB_CACHE_SITE_PORT_BASE, TWEB_CACHE_SITE_PORT_RANGE } from '../../../../shared/tweb-cache.ts'
+import { TWEB_CACHE_SITE_PORT_BASE, TWEB_CACHE_SITE_PORT_RANGE } from '../../shared/tweb-cache.ts'
 import { startArchiveSite } from '../archive/index.ts'
 import { getTwebCacheConfig, updateTwebCacheConfig } from '../store/config-store.ts'
 

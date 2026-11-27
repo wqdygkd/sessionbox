@@ -1,0 +1,29 @@
+{
+  "//": "打包清单：决定哪些工具进入产物。改完必须跑 pnpm tools:sync（pnpm tools:check 会拦未同步）。",
+  "include": "*",
+  "order": [
+    "interceptor",
+    "treease-editor",
+    "wxp-enhancer",
+    "id-card-generator",
+    "offline-pack",
+    "outlook-register",
+    "pikpak-get",
+    "skill-manager",
+    "tweb-cache",
+    "workbuddy2api-panel",
+    "yunshu-uninstall"
+  ],
+  "profiles": {
+    "full": {
+      "include": "*"
+    },
+    "lite": {
+      "include": [
+        "id-card-generator",
+        "pikpak-get",
+        "skill-manager"
+      ]
+    }
+  }
+}

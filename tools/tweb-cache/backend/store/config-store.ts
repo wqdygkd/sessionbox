@@ -1,13 +1,13 @@
 // tweb-cache 配置（`<config>/tweb-cache/config.json`）：只存站点端口这类本工具私有设置。
 // 归档索引由 scope 落在 `<config>/tweb-cache/`，本文件只管理站点自身配置。
-import type { TwebCacheConfig } from '../../../../shared/tweb-cache.ts'
+import type { TwebCacheConfig } from '../../shared/tweb-cache.ts'
 import path from 'node:path'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import {
   TWEB_CACHE_SITE_PORT_MAX,
   TWEB_CACHE_SITE_PORT_MIN,
-} from '../../../../shared/tweb-cache.ts'
+} from '../../shared/tweb-cache.ts'
 
 interface TwebConfigDocument {
   schemaVersion: 1

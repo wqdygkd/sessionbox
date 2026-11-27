@@ -5,7 +5,7 @@ import type {
   PresetsExportResult,
   PresetsFile,
   PresetTarget,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { readFavorites } from './favorites.ts'
 import { appendSkillManagerHistory } from './history.ts'
 import {

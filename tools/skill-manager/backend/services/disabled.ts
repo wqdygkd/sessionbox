@@ -9,7 +9,7 @@ import type {
   SkillManagerHistoryEntry,
   SkillManagerRecord,
   SkillOrigin,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readlink, rename, rm, symlink } from 'node:fs/promises'
 import { join } from 'node:path'

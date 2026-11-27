@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { OutlookAccount, OutlookMailboxSession } from '../../../../shared/outlook-register'
+import type { OutlookAccount, OutlookMailboxSession } from '../../shared/outlook-register'
 import type { OutlookWebviewTag } from '../webview'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
 import { confirm } from '@renderer/shared/feedback'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
 import { toast } from 'vue-sonner'
 import ToolFormPane from '../../../../renderer/shared/components/workspace/ToolFormPane.vue'
-import { OUTLOOK_MAILBOX_URL } from '../../../../shared/outlook-register'
+import { OUTLOOK_MAILBOX_URL } from '../../shared/outlook-register'
 import { useOutlookRegisterStore } from '../stores/outlookRegisterStore'
 import { asOutlookWebview } from '../webview'
 

@@ -2,7 +2,7 @@ import type {
   PikpakGetConnectionInput,
   PikpakGetConnectionView,
   PikpakGetEngineMode,
-} from '../../../../shared/pikpak-get.ts'
+} from '../../shared/pikpak-get.ts'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 import { sealSecret } from '../../../../backend/utils/secret-box.ts'

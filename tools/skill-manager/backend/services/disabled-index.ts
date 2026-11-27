@@ -1,4 +1,4 @@
-import type { SkillManagerDisabledEntry, SkillManagerDisabledIndex } from '../../../../shared/skill-manager.ts'
+import type { SkillManagerDisabledEntry, SkillManagerDisabledIndex } from '../../shared/skill-manager.ts'
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeTextAtomic } from './executor.ts'

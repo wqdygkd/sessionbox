@@ -7,9 +7,9 @@ import type {
   QueryParamModification,
   ResourceType,
   RuleSource,
-} from '../../../../shared/interceptor.ts'
+} from '../../shared/interceptor.ts'
 import { Buffer } from 'node:buffer'
-import { compileSourceRegex, matchSource, wildcardToRegex as sharedWildcardToRegex } from '../../../../shared/interceptor.ts'
+import { compileSourceRegex, matchSource, wildcardToRegex as sharedWildcardToRegex } from '../../shared/interceptor.ts'
 import { normalizeHost } from './target-list.ts'
 
 export interface RuleMatchContext {

@@ -3,7 +3,7 @@ import type {
   Inventory,
   ReinstallRemovedRequest,
   RemovedSkillsResult,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import type { InstallPaths } from './installer-core.ts'
 import type { ProjectInstallPaths } from './project-installer.ts'
 import { scanInventoryWithDisabled } from './disabled-service.ts'

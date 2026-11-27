@@ -1,7 +1,7 @@
 import { rename, rm } from 'node:fs/promises'
 import { net } from 'electron'
 import { downloadToFile as downloadFile } from '../../../../backend/utils/http-download.ts'
-import { isAllowedWb2apiDownloadUrl } from '../../../../shared/workbuddy2api-panel.ts'
+import { isAllowedWb2apiDownloadUrl } from '../../shared/workbuddy2api-panel.ts'
 
 const DEFAULT_TIMEOUT_MS = 120_000
 const UA = 'everydaytool-workbuddy2api-panel/1.0'

@@ -6,7 +6,7 @@ export {
   EDT_EXTENSION_ID as INTERCEPTOR_EXTENSION_ID,
   EDT_EXTENSION_WS_PORT_BASE as INTERCEPTOR_WS_PORT_BASE,
   EDT_EXTENSION_WS_PORT_RANGE as INTERCEPTOR_WS_PORT_RANGE,
-} from './extension.ts'
+} from '../../../shared/extension.ts'
 
 /**
  * 代理端口：首次启动在该段内随机取一个空闲端口并落盘（之后固定），

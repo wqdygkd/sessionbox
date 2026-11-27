@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { PikpakGetTask } from '../../../../shared/pikpak-get'
+import type { PikpakGetTask } from '../../shared/pikpak-get'
 import { toast } from 'vue-sonner'
 import ToolSideInspector from '../../../../renderer/shared/components/workspace/ToolSideInspector.vue'
-import { humanPikpakBytes } from '../../../../shared/pikpak-get'
+import { humanPikpakBytes } from '../../shared/pikpak-get'
 import { usePikpakGetStore } from '../stores/pikpakGetStore'
 
 const store = usePikpakGetStore()

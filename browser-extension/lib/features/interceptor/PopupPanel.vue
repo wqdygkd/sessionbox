@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type {
   InterceptorRuleSummary,
   InterceptorTarget,
-} from '../../../../shared/interceptor.ts'
+} from '../../../../tools/interceptor/shared/interceptor.ts'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps<{
   connected: boolean
 }>()
 
-type PopupState = {
+interface PopupState {
   connected: boolean
   connecting: boolean
   lastError: string | null
@@ -22,7 +22,7 @@ type PopupState = {
   rules: InterceptorRuleSummary[]
 }
 
-type SiteInfo = {
+interface SiteInfo {
   ok?: boolean
   local?: boolean
   error?: string
@@ -32,7 +32,7 @@ type SiteInfo = {
   total?: number
 }
 
-type EntryTag = { text: string, tone?: 'plain' | 'ok' | 'muted' | 'warn' }
+interface EntryTag { text: string, tone?: 'plain' | 'ok' | 'muted' | 'warn' }
 
 const popupState = ref<PopupState | null>(null)
 const currentUrl = ref<string | null>(null)

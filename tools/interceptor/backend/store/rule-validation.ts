@@ -1,5 +1,5 @@
-import type { InterceptorRule, RuleFilters, RuleSource } from '../../../../shared/interceptor.ts'
-import { RESOURCE_TYPE_LABELS, RULE_TYPE_LABELS } from '../../../../shared/interceptor.ts'
+import type { InterceptorRule, RuleFilters, RuleSource } from '../../shared/interceptor.ts'
+import { RESOURCE_TYPE_LABELS, RULE_TYPE_LABELS } from '../../shared/interceptor.ts'
 
 const SOURCE_KEYS = new Set(['url', 'host', 'path'])
 const SOURCE_OPERATORS = new Set(['equals', 'contains', 'matches', 'wildcard'])

@@ -3,7 +3,7 @@
 // 默认位置仍是 `<assets>/tweb-cache`；用户选择新目录后，把该工具自己的 messages/ 与 trash/
 // 整体迁过去，索引（config/media-index.json、messages-index/）里的相对路径保持不变。
 // 迁移失败会回滚已移动的条目，配置只在全部成功后才落盘。
-import type { TwebCacheArchiveDirChangeResult, TwebCacheArchiveDirInfo } from '../../../../shared/tweb-cache.ts'
+import type { TwebCacheArchiveDirChangeResult, TwebCacheArchiveDirInfo } from '../../shared/tweb-cache.ts'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'

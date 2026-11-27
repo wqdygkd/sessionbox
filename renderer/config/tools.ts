@@ -1,17 +1,10 @@
 import type { ToolClientTarget, ToolDefinition } from '../shared/types/tool'
-import idCardGenerator from '@tools/id-card-generator/index'
-import interceptor from '@tools/interceptor/index'
-import offlinePack from '@tools/offline-pack/index'
-import outlookRegister from '@tools/outlook-register/index'
-import pikpakGet from '@tools/pikpak-get/index'
-import skillManager from '@tools/skill-manager/index'
-import treeaseEditor from '@tools/treease-editor/index'
-import twebCache from '@tools/tweb-cache/index'
-import workbuddy2apiPanel from '@tools/workbuddy2api-panel/index'
-import wxpEnhancer from '@tools/wxp-enhancer/index'
-import yunshuUninstall from '@tools/yunshu-uninstall/index'
+import { allToolRegistry } from './tools.generated'
 
-export const allToolRegistry: ToolDefinition[] = [interceptor, treeaseEditor, wxpEnhancer, idCardGenerator, offlinePack, outlookRegister, pikpakGet, skillManager, twebCache, workbuddy2apiPanel, yunshuUninstall]
+// 工具清单不在这里手写：`renderer/config/tools.generated.ts` 由 packaging.config.json 生成
+// （`pnpm tools:sync`）。这里只负责「这台机器上哪些可用」的运行时过滤——
+// 构建期决定「包里有哪些工具」，运行期决定「当前形态能用哪些」。
+export { allToolRegistry }
 
 function getCurrentToolClientTarget(): ToolClientTarget {
   // 兼容预加载时序：优先读 window.edtRuntime，兜底 UA 判断

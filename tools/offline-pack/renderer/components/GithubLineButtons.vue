@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // 每条线路一个 split 按钮：左半「下载到本地」（走内置下载器，有进度与历史），右半「复制该线路链接」。
 // 参照 gh-proxy 的资产卡片：线路是下载动作的参数，不做全局预选。
-import type { OfflinePackGithubDownloadVariant } from '@shared/offline-pack'
+import type { OfflinePackGithubDownloadVariant } from '../../shared/offline-pack'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
-import { githubDownloadVariants } from '@shared/offline-pack'
 import { computed } from 'vue'
+import { githubDownloadVariants } from '../../shared/offline-pack'
 import { useOfflinePackDownloadsStore } from '../stores/downloads'
 
 const props = defineProps<{

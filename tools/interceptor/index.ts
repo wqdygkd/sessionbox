@@ -1,7 +1,7 @@
-import type { RuleType } from '../../shared/interceptor'
+import type { RuleType } from './shared/interceptor'
 import { defineTool } from '../../renderer/shared/tool/defineTool'
-import { RULE_TYPE_LABELS } from '../../shared/interceptor'
 import { INTERCEPTOR_TABS, ruleTypeRouteName } from './renderer/tabs'
+import { RULE_TYPE_LABELS } from './shared/interceptor'
 
 const TOOL_ID = 'interceptor'
 

@@ -9,7 +9,7 @@ import type {
   SkillOrigin,
   SourceCatalog,
   SourceCatalogEntry,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'

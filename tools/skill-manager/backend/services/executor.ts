@@ -1,4 +1,4 @@
-import type { SkillOrigin } from '../../../../shared/skill-manager.ts'
+import type { SkillOrigin } from '../../shared/skill-manager.ts'
 import { createHash } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'

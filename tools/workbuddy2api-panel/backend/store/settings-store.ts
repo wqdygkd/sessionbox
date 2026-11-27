@@ -1,6 +1,6 @@
-import type { Wb2apiAppSettings } from '../../../../shared/workbuddy2api-panel.ts'
+import type { Wb2apiAppSettings } from '../../shared/workbuddy2api-panel.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
-import { defaultWb2apiAppSettings, parseListenPort } from '../../../../shared/workbuddy2api-panel.ts'
+import { defaultWb2apiAppSettings, parseListenPort } from '../../shared/workbuddy2api-panel.ts'
 import { getWb2apiSettingsPath } from '../utils/paths.ts'
 
 export function readAppSettings(): Wb2apiAppSettings {

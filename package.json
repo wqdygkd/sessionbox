@@ -28,6 +28,8 @@
     "create:tool": "node scripts/create-tool.mjs",
     "data-layout": "node scripts/data-layout.mjs",
     "data-layers:check": "node scripts/data-layers-check.mjs",
+    "tools:check": "node scripts/tools-check.mjs",
+    "tools:sync": "node scripts/tools-sync.mjs",
     "tweb:check": "node scripts/build-tweb.mjs --check",
     "tweb:build": "node scripts/build-tweb.mjs",
     "build:electron": "node scripts/build-electron.mjs",

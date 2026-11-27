@@ -1,10 +1,10 @@
 /* eslint-disable test/no-import-node-test */
 // data-cache.json 落盘信封：收藏明文、登录态密文，且能读回 v2（整份密文）/ v1（整份明文）
-import type { WxpDataCache } from '../../../shared/wxp.ts'
+import type { WxpDataCache } from '../shared/wxp.ts'
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import test from 'node:test'
-import { parseWxpCacheFile, serializeWxpCacheFile, WXP_DATA_CACHE_SCHEMA_VERSION } from '../../../shared/wxp-cache.ts'
+import { parseWxpCacheFile, serializeWxpCacheFile, WXP_DATA_CACHE_SCHEMA_VERSION } from '../shared/wxp-cache.ts'
 
 const sealStub = (plain: string): string => `edt-secret:${Buffer.from(plain).toString('base64')}`
 function openStub(sealed: string) {

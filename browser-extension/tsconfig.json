@@ -11,5 +11,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": [".", "./.wxt/wxt.d.ts", "../shared/extension.ts", "../shared/interceptor.ts"]
+  "include": [".", "./.wxt/wxt.d.ts", "../shared/extension.ts", "../tools/interceptor/shared/interceptor.ts"]
 }

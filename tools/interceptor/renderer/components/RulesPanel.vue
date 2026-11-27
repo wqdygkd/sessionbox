@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { IconName } from '../../../../renderer/shared/components/ui/icons'
-import type { DelayRuleConfig, HeaderAction, HeaderOperation, HeadersRuleConfig, InterceptorRule, QueryParamAction, QueryParamModification, QueryParamRuleConfig, RedirectRuleConfig, ReplaceRuleConfig, RequestBodyMode, RequestRuleConfig, ResponseRuleConfig, RuleFilters, RuleOperator, RuleSourceKey, RuleType, ScriptRuleConfig, ScriptRunAt, ScriptWorld, UserAgentRuleConfig } from '../../../../shared/interceptor'
+import type { DelayRuleConfig, HeaderAction, HeaderOperation, HeadersRuleConfig, InterceptorRule, QueryParamAction, QueryParamModification, QueryParamRuleConfig, RedirectRuleConfig, ReplaceRuleConfig, RequestBodyMode, RequestRuleConfig, ResponseRuleConfig, RuleFilters, RuleOperator, RuleSourceKey, RuleType, ScriptRuleConfig, ScriptRunAt, ScriptWorld, UserAgentRuleConfig } from '../../shared/interceptor'
 import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target'
 import { useToolPath } from '@renderer/shared/composables/useToolPath'
 import { confirm } from '@renderer/shared/feedback'
 import { useEventListener } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { REQUEST_METHODS, RESOURCE_TYPE_LABELS, RULE_DELAY_MAX_MS, RULE_TYPE_LABELS } from '../../../../shared/interceptor'
+import { REQUEST_METHODS, RESOURCE_TYPE_LABELS, RULE_DELAY_MAX_MS, RULE_TYPE_LABELS } from '../../shared/interceptor'
 import { useInterceptorStore } from '../stores/interceptorStore'
 import { INTERCEPTOR_TOOL_ROOT, RULE_TYPES, ruleTypeFromPath, ruleTypeRouteName } from '../tabs'
 

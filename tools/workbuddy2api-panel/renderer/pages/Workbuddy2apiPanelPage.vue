@@ -3,7 +3,7 @@ import type {
   Wb2apiPanelState,
   Wb2apiProgressEvent,
   Wb2apiUpdateInfo,
-} from '../../../../shared/workbuddy2api-panel'
+} from '../../shared/workbuddy2api-panel'
 import { registerTabCloseGuard } from '@renderer/shared/composables/useTabCloseGuard'
 import { confirm } from '@renderer/shared/feedback'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
@@ -20,7 +20,7 @@ import {
   WB2API_GITHUB_REPO_SLUG,
   WB2API_TOOL_ID,
   wb2apiStatusLabel,
-} from '../../../../shared/workbuddy2api-panel'
+} from '../../shared/workbuddy2api-panel'
 import { invokeWb2apiIpc, onWb2apiIpc, wb2apiIpcChannels } from '../ipc'
 
 const upstreamRepoUrl = `https://github.com/${WB2API_GITHUB_REPO_SLUG}`

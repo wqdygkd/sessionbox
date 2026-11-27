@@ -2,7 +2,7 @@ import type {
   OfflinePackDownloadProgress,
   OfflinePackDownloadResult,
   OfflinePackDownloadStatus,
-} from '../../../../shared/offline-pack.ts'
+} from '../../shared/offline-pack.ts'
 // 下载目录 + 统一下载任务编排：流式落盘到 data-root/offline-pack/downloads，
 // 进度经 broadcastToWindows 推送，支持按 taskId 取消。
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'

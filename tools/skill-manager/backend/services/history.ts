@@ -1,4 +1,4 @@
-import type { SkillManagerHistoryEntry, SkillManagerHistoryFile } from '../../../../shared/skill-manager.ts'
+import type { SkillManagerHistoryEntry, SkillManagerHistoryFile } from '../../shared/skill-manager.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 
 const MAX_HISTORY_ENTRIES = 200

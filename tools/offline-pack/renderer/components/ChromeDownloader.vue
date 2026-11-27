@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OfflinePackChromeDetail, OfflinePackChromeSearchItem } from '@shared/offline-pack'
+import type { OfflinePackChromeDetail, OfflinePackChromeSearchItem } from '../../shared/offline-pack'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
 import { useDebounceFn } from '@vueuse/core'
 import { onScopeDispose, ref } from 'vue'

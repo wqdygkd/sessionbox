@@ -1,8 +1,8 @@
 // interceptor 视图 / 规则类型与路由的映射：路由即视图状态，URL 可深链、前进后退可用。
 // 路由表本体在 index.ts 的 subRoutes（经 renderer/router/routes.ts 拍平），此处只放
 // 页面导航与路由解析共用的映射，避免三处（页面 / 规则面板 / 注册）各写一份路径。
-import type { RuleType } from '../../../shared/interceptor'
-import { RULE_TYPE_LABELS } from '../../../shared/interceptor'
+import type { RuleType } from '../shared/interceptor'
+import { RULE_TYPE_LABELS } from '../shared/interceptor'
 
 export type InterceptorTabKey = 'status' | 'targets' | 'rules' | 'traffic'
 

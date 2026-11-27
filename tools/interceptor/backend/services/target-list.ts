@@ -1,8 +1,8 @@
 // 处理名单匹配：名单是**白名单闸门**，只按请求 origin（scheme + host + port）判定。
 // 命中 → 进处理层（拆包 / 记流量）并交给规则；没命中 → 整条透传，规则一条都不跑。
 // 细粒度的"这个地址怎么处理"全在规则里（见 docs/interceptor.md §3）。
-import type { InterceptorTarget } from '../../../../shared/interceptor.ts'
-import { targetMatchesOrigin } from '../../../../shared/interceptor.ts'
+import type { InterceptorTarget } from '../../shared/interceptor.ts'
+import { targetMatchesOrigin } from '../../shared/interceptor.ts'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1'])
 

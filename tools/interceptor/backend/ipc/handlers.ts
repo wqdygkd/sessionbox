@@ -1,12 +1,12 @@
 // interceptor IPC 处理器：渲染层管理页与后端服务的唯一通道。
 // 载荷在进服务层前做结构校验：规则 / 开关补丁来自渲染层，坏形态落到规则引擎会静默失效，
 // 这里只放行字段类型正确的数据（文本长度另设上限，避免异常大对象直接落盘）。
-import type { InterceptorRule, InterceptorTarget, ProxyPortUpdateResult, RuleType } from '../../../../shared/interceptor.ts'
+import type { InterceptorRule, InterceptorTarget, ProxyPortUpdateResult, RuleType } from '../../shared/interceptor.ts'
 import type { TargetPatch } from '../services/interceptor-service.ts'
 import { dialog, ipcMain, shell } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
 import { logger } from '../../../../backend/utils/logger.ts'
-import { RULE_TYPE_LABELS } from '../../../../shared/interceptor.ts'
+import { RULE_TYPE_LABELS } from '../../shared/interceptor.ts'
 import {
   addTarget,
   changeProxyPort,

@@ -5,7 +5,7 @@ import type {
   Scope,
   SkillManagerHistoryEntry,
   SkillManagerRecord,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { createTrashSession, moveToTrash } from './executor.ts'

@@ -3,7 +3,7 @@ import type {
   LockReadResult,
   ProjectLockEntry,
   ProjectLockFile,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ import {
   emptyProjectLock,
   isSupportedProjectLockVersion,
   SUPPORTED_PROJECT_LOCK_VERSIONS,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { isRecord, readTextIfExists, stripBom } from './lock-file.ts'
 import { isSafeSkillKey } from './skill-name.ts'
 

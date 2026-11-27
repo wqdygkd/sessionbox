@@ -3,7 +3,7 @@ import type {
   SkillManagerRecord,
   SkillManagerRegistry,
   SkillManagerScopeRegistry,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
 
 export function emptySkillManagerRegistry(): SkillManagerRegistry {

@@ -1,10 +1,10 @@
+import type { ExtensionEnvelope, ExtensionModuleId } from '../../../../shared/extension.ts'
 // 扩展 WS 信封编解码：平台 v1 信封 ↔ interceptor 扁平消息（内部仍用扁平类型处理业务）。
-import type { EdtToExtensionMessage } from '../../../../shared/interceptor.ts'
+import type { EdtToExtensionMessage } from '../../shared/interceptor.ts'
 import {
+
   isExtensionEnvelope,
   makeEnvelope,
-  type ExtensionEnvelope,
-  type ExtensionModuleId,
 } from '../../../../shared/extension.ts'
 
 /** 出站：扁平 Edt 消息 → 平台信封（线上恒信封） */

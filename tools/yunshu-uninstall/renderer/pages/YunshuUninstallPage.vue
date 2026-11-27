@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { ResidueGroup, ResidueItem, ResidueStatus } from '@shared/yunshu-uninstall'
+import type { ResidueGroup, ResidueItem, ResidueStatus } from '../../shared/yunshu-uninstall'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
 import { confirm } from '@renderer/shared/feedback'
-import { formatBytes, RESIDUE_GROUP_LABELS } from '@shared/yunshu-uninstall'
 import { toast } from 'vue-sonner'
 import ToolSurface from '../../../../renderer/shared/components/workspace/ToolSurface.vue'
+import { formatBytes, RESIDUE_GROUP_LABELS } from '../../shared/yunshu-uninstall'
 import { cleanResidue, onCleanProgress, openKeychainAccess, openTrash, scanResidue } from '../ipc'
 
 /** 清单里按组分段展示的组；manual / note 另作「手动处理」区 */

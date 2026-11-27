@@ -1,4 +1,4 @@
-import type { InjectedScript } from '../../../../shared/interceptor.ts'
+import type { InjectedScript } from '../../../../tools/interceptor/shared/interceptor.ts'
 import { setLastError } from './state.ts'
 
 const USER_SCRIPT_ID_PREFIX = 'edt-'

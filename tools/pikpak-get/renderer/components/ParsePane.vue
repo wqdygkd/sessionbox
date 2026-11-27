@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { IconName } from '@renderer/shared/components/ui/icons'
-import type { PikpakGetNode, PikpakGetNodeSortKey } from '../../../../shared/pikpak-get'
+import type { PikpakGetNode, PikpakGetNodeSortKey } from '../../shared/pikpak-get'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
 import { toast } from 'vue-sonner'
-import { groupPikpakNodes, humanPikpakBytes } from '../../../../shared/pikpak-get'
+import { groupPikpakNodes, humanPikpakBytes } from '../../shared/pikpak-get'
 import { usePikpakGetStore } from '../stores/pikpakGetStore'
 
 const props = defineProps<{

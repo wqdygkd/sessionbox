@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OfflinePackVsCodeLinkResult, OfflinePackVsCodeQueryResult } from '@shared/offline-pack'
+import type { OfflinePackVsCodeLinkResult, OfflinePackVsCodeQueryResult } from '../../shared/offline-pack'
 import { useCopy } from '@renderer/shared/composables/useClipboard'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
 import { ref } from 'vue'

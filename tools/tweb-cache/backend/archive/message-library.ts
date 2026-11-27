@@ -1,7 +1,7 @@
 // 本地影库（v4）：扫描 messages/<群目录>/<消息 id>/（`<username>-peer-<id>`，无 username 时 `peer-<id>`），
 // 给工具侧 library 面板提供只读列表。
 // 不访问网络、不调用 MTProto；manifest 缺失时按 archive.meta.json 标为 partial。
-import type { ArchiveForwardSourceSnapshot, ArchiveLibraryEntry, ArchiveMessageState } from '../../../../shared/media-archive.ts'
+import type { ArchiveForwardSourceSnapshot, ArchiveLibraryEntry, ArchiveMessageState } from '../../shared/media-archive.ts'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { logger } from '../../../../backend/utils/logger.ts'

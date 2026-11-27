@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { OfflinePackEdgeDetail, OfflinePackEdgeSearchItem } from '@shared/offline-pack'
+import type { OfflinePackEdgeDetail, OfflinePackEdgeSearchItem } from '../../shared/offline-pack'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
-import { parseEdgeQuery } from '@shared/offline-pack'
 import { useDebounceFn } from '@vueuse/core'
 import { onScopeDispose, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { parseEdgeQuery } from '../../shared/offline-pack'
 import { getOfflinePackApi } from '../ipc'
 import { useOfflinePackDownloadsStore } from '../stores/downloads'
 import DownloaderFrame from './DownloaderFrame.vue'

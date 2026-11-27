@@ -6,7 +6,7 @@ import type {
   UndoPlanRequest,
   UndoPlanResult,
   UpdatePlan,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import type { PlanPaths } from './planner-core.ts'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
 import { getDefaultInstallPaths, getDefaultProjectInstallPaths, getDefaultSkillManagerSettingsPath } from './installer.ts'

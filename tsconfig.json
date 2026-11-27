@@ -20,5 +20,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["auto-imports.d.ts", "components.d.ts", "renderer", "tools/*/index.ts", "tools/**/renderer", "shared", "vite.config.ts"]
+  "include": ["auto-imports.d.ts", "components.d.ts", "renderer", "tools/*/index.ts", "tools/**/renderer", "tools/**/shared", "shared", "vite.config.ts"]
 }

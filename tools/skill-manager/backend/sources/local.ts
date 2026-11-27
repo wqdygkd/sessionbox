@@ -1,4 +1,4 @@
-import type { SourceCatalog, SourceCatalogEntry } from '../../../../shared/skill-manager.ts'
+import type { SourceCatalog, SourceCatalogEntry } from '../../shared/skill-manager.ts'
 import type { ParsedSource } from './parse.ts'
 import { lstat, readdir, readFile, stat } from 'node:fs/promises'
 import { basename, join, relative, resolve, sep } from 'node:path'

@@ -4,7 +4,7 @@ import type {
   Wb2apiProgressEvent,
   Wb2apiReleaseSnapshot,
   Wb2apiUpdateInfo,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 import { copyFile, cp, mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { dialog } from 'electron'
@@ -16,7 +16,7 @@ import {
   WB2API_GITHUB_REPO_SLUG,
   wb2apiTagFromVersion,
   wb2apiVersionFromTag,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 import { WB2API_PANEL_IPC_CHANNELS } from '../ipc/channels.ts'
 import { readManifest, writeManifest } from '../store/manifest-store.ts'
 import { assertFileDigest, normalizeDigest, sha256FileDigest } from '../utils/digest.ts'

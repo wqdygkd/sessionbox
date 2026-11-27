@@ -1,6 +1,6 @@
 /* eslint-disable test/no-import-node-test */
-import type { ProjectLockFile, Scope } from '../../shared/skill-manager.ts'
 import type { PlanPaths } from '../backend/services/planner-core.ts'
+import type { ProjectLockFile, Scope } from '../shared/skill-manager.ts'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

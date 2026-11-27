@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { OfflinePackDownloadProgress, OfflinePackHistoryItem } from '@shared/offline-pack'
+import type { OfflinePackDownloadProgress, OfflinePackHistoryItem } from '../../shared/offline-pack'
 import type { OfflinePackTabKey } from '../tabs'
 import { confirm } from '@renderer/shared/feedback'
-import { formatBytes, formatDateTime } from '@shared/offline-pack'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { formatBytes, formatDateTime } from '../../shared/offline-pack'
 import { getOfflinePackApi } from '../ipc'
 
 const api = getOfflinePackApi()

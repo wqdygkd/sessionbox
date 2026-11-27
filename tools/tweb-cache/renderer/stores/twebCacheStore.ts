@@ -4,12 +4,12 @@ import type {
   ArchiveLibraryEntry,
   ArchiveLibraryEvent,
   ArchiveTrashEntry,
-} from '../../../../shared/media-archive'
+} from '../../shared/media-archive'
 import type {
   TwebCacheArchiveDirChangeResult,
   TwebCacheArchiveDirInfo,
   TwebCacheSiteInfo,
-} from '../../../../shared/tweb-cache'
+} from '../../shared/tweb-cache'
 import { defineStore } from 'pinia'
 import {
   invokeTwebCacheIpc as invoke,

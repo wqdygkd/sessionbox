@@ -5,7 +5,7 @@ import type {
   TrashItemView,
   TrashListResult,
   TrashMutationResult,
-} from '../../../../shared/skill-manager.ts'
+} from '../../shared/skill-manager.ts'
 import { lstat, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { exists, restoreTrashEntry } from './executor.ts'

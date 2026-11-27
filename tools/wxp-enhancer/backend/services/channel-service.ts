@@ -4,7 +4,7 @@ import type {
   WxpChannelTogglePayload,
   WxpChannelToggleResult,
   WxpHospitalOption,
-} from '../../../../shared/wxp.ts'
+} from '../../shared/wxp.ts'
 import { evaluateOnMainPage } from './cdp-client.ts'
 import { buildChannelSnapshotExpression, buildChannelToggleExpression } from './channel-collector.ts'
 

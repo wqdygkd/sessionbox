@@ -21,7 +21,7 @@ Electron + Vue 3 + Pinia + Reka UI + Vite + SCSS 多工具平台，内置 9 个�
 - Electron/后端（`electron/**`、`backend/**`、`tools/*/backend/**`）：Node ESM，源码相对 TS 导入写 `.ts` 后缀（`scripts/build-electron.mjs` 的 esbuild 插件在产物中还原为 `.js` 运行时后缀）。
 - 构建是 **`bundle: false` 的逐文件转译**（不内联依赖）：`electron/*.ts` / `backend/**` / `shared/**` / `tools/*/backend/**` 会被当作入口逐个产出，`electron/` 与工具后端都是**自动发现**、新增文件不必登记（`preload.ts` 例外，单独打成 cjs）。新增主进程模块后必须确认产物里真有对应 `.js`——漏产出会在运行期以 `ERR_MODULE_NOT_FOUND` 崩在启动瞬间。
 - 前端禁止直接 `import backend/**` 或 `import tools/*/backend/**`，必须经 preload 暴露的 IPC API 调用（`renderer/shared/ipc/createIpcHelpers` 工厂）。**每个工具的 `renderer/ipc.ts` 是唯一 helper 实例**，store / 页面不得自行 `createIpcHelpers`；外链统一走 `@renderer/shared/ipc/openExternal`（不得直接摸 `window.edtRuntime`）。
-- `shared/**` 只能放纯类型 / 常量 / 纯函数，不依赖 Electron、Node、文件系统存储。
+- `shared/**` 只能放纯类型 / 常量 / 纯函数，不依赖 Electron、Node、文件系统存储；**且只放平台级、跨工具共用的东西**。工具专属的类型与纯函数放 `tools/<id>/shared/`，这样删掉工具目录就能连类型一起清干净——`shared/` 里出现某个工具专属模块时 `pnpm tools:check` 会拦。**工具内部引用自己的模块一律用相对路径**（`./shared/x` / `../shared/x` / `../../shared/x`，前端不带后缀、后端与测试带 `.ts`），不要把工具自己的 id 写进它自己的源码；`@tools/<id>/…` 别名只用于**平台 → 工具**的方向（如生成的注册表 import `@tools/<id>/index`），`@shared/*` 只用于平台级模块。
 - `backend/**` 是**平台级后端基建**（logger / file-ops / 应用数据根目录 data-root / JSON 文档存储 json-store），被多个工具的后端共用；工具域专属逻辑留在各自 `tools/<id>/backend/`，禁止工具间互相 import 对方的 backend。
 - 本地数据一律是 JSON 文件（`backend/utils/json-store.ts`：进程内缓存 + 临时文件 rename 原子写入），**不引入数据库 / 原生依赖**。
 - **数据按层归位**：配置（不可再生）`<data>/config/<工具 id>/`、资产（用户归档）`<assets>/<工具 id>/`、会话（Chromium 拥有）`<data>/session/`、缓存（可再生）`<data>/cache/<工具 id>/`。判据与清单只在 `shared/data-layers.ts`；**路径一律经 `resolveLayerPath`**（`backend/utils/data-layers.ts`），不得自己拼 `getDataDirectory()`——`pnpm data-layers:check` 会拦（连 `const root = getDataDirectory()` 这种别名也拦）。新增落点先往 `DATA_LAYER_ENTRIES` 加一条；确实不能走层的（如用户自备 `<data>/.env`）必须写 `// data-layers:allow <原因>`，原因必填、逐行生效，没有别的豁免通道。详见 [docs/data-layers.md](./docs/data-layers.md)。
@@ -97,6 +97,8 @@ pnpm vite build   # 仅构建前端
 pnpm typecheck    # TS 类型检查（前端 + 后端两套 tsconfig）
 pnpm test         # Node 内置 test runner（backend + 各工具测试）
 pnpm data-layers:check   # 分层断言：清单一致 + 禁止绕过 resolveLayerPath 拼数据根（含别名）
+pnpm tools:sync          # 按 packaging.config.json 重新生成三份工具注册表（改清单后必须跑）
+pnpm tools:check         # 工具注册断言：目录 ↔ 三处注册表一致 + 平台代码不得写死 tools/<id>
 pnpm lint         # ESLint（含 tools 内文件）
 pnpm lint:fix     # ESLint 自动修复
 pnpm build        # 完整构建
@@ -139,6 +141,8 @@ export default defineTool({
 ```
 
 - 路由由 `renderer/config/tools.ts` 的注册表自动汇总，无需手工登记路由。
+- **工具清单由 `packaging.config.json` 决定，注册表是生成物**：`pnpm tools:sync` 按配置里的 `include` / `order` 生成三份文件——`renderer/config/tools.generated.ts`（首页 / 左轨 / 路由）、`electron/tool-registry.generated.ts`（主进程后端）、`electron/ipc-namespaces.generated.ts`（preload 命名空间）。**不要手改这三份**；加 / 删工具改配置再 sync，`pnpm tools:check` 会拦下「改了配置没 sync」和「目录与注册表漂移」两种错配。`order` 必须显式维护：首页在 `createdAt` 相同时按注册表顺序稳定排序。
+- **打包是构建期决定，不是运行时隐藏**：`packaging.config.json` 的 `include`（`"*"` = 全部，或工具 id 数组，或 `profiles.<名字>` + `pnpm tools:sync --profile <名字>` / `node scripts/build-electron.mjs --profile <名字>`）会同时裁掉渲染层 chunk、`dist-electron/tools/<id>`、preload 命名空间。运行时的 `filterToolsForCurrentTarget()` 只负责「这台机器上哪些可用」（平台 / `devOnly` / tweb 站点是否存在），不负责「包里有谁」。
 - `meta.toolId` 必填：标题栏上下文与活动组件解析依赖它。
 - 发布矩阵只含 Windows / macOS；除身份证号生成器（无 IPC 依赖）外不要声明 `web`，Linux 也不在当前发布范围。
 - 依赖本机独有产物、装包时可能不存在的工具：能随包内置的在 `scripts/after-pack.mjs` 复制并在定义里标 `requiresBundledSite: true`（如 `tweb-cache` 的 `tweb/dist|public`）；确实无法分发的才标 `devOnly: true`，安装版自动隐藏。

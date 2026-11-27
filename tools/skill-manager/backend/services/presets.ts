@@ -1,7 +1,7 @@
-import type { Preset, PresetItem, PresetsFile, SkillOrigin } from '../../../../shared/skill-manager.ts'
+import type { Preset, PresetItem, PresetsFile, SkillOrigin } from '../../shared/skill-manager.ts'
 import { randomUUID } from 'node:crypto'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
-import { skillOriginKey } from '../../../../shared/skill-manager.ts'
+import { skillOriginKey } from '../../shared/skill-manager.ts'
 
 export function emptyPresets(): PresetsFile {
   return { version: 1, presets: {} }

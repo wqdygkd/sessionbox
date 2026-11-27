@@ -1,4 +1,4 @@
-import type { WxpChannelTogglePayload, WxpSettings } from '../../../../shared/wxp.ts'
+import type { WxpChannelTogglePayload, WxpSettings } from '../../shared/wxp.ts'
 import { resolve } from 'node:path'
 import { dialog, ipcMain } from 'electron'
 import { broadcastToWindows } from '../../../../backend/utils/broadcast.ts'

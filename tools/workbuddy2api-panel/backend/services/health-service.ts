@@ -1,8 +1,8 @@
-import type { Wb2apiHealthSnapshot } from '../../../../shared/workbuddy2api-panel.ts'
+import type { Wb2apiHealthSnapshot } from '../../shared/workbuddy2api-panel.ts'
 import {
   buildWb2apiHealthzUrl,
   WB2API_HEALTH_SERVICE,
-} from '../../../../shared/workbuddy2api-panel.ts'
+} from '../../shared/workbuddy2api-panel.ts'
 
 /**
  * 探活只在主进程：看 service 字段；503 + 正确 service = running_empty，≠ 进程挂。

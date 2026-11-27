@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { OfflinePackDockerImageInfo, OfflinePackDockerManifest, OfflinePackDockerPlatform, OfflinePackDockerSearchItem } from '@shared/offline-pack'
+import type { OfflinePackDockerImageInfo, OfflinePackDockerManifest, OfflinePackDockerPlatform, OfflinePackDockerSearchItem } from '../../shared/offline-pack'
 import { openExternal } from '@renderer/shared/ipc/openExternal'
-import { extractDockerImageInfo, formatBytes } from '@shared/offline-pack'
 import { STORAGE_KEYS } from '@shared/storage-keys'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import { extractDockerImageInfo, formatBytes } from '../../shared/offline-pack'
 import { getOfflinePackApi } from '../ipc'
 import { useOfflinePackDownloadsStore } from '../stores/downloads'
 import DownloaderFrame from './DownloaderFrame.vue'

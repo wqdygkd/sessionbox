@@ -1,4 +1,4 @@
-import type { OfflinePackDownloadKind, OfflinePackHistoryItem } from '../../../../shared/offline-pack.ts'
+import type { OfflinePackDownloadKind, OfflinePackHistoryItem } from '../../shared/offline-pack.ts'
 // 下载历史：落盘记录到配置层 <data>/config/offline-pack/history.json，支持增/查/删/清。
 // 删除记录可选连带删除磁盘文件；清空同理。
 import { randomUUID } from 'node:crypto'

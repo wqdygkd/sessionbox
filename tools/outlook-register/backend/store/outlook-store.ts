@@ -5,7 +5,7 @@ import type {
   OutlookDraft,
   OutlookProfile,
   OutlookRegisterSettings,
-} from '../../../../shared/outlook-register.ts'
+} from '../../shared/outlook-register.ts'
 import { randomUUID } from 'node:crypto'
 import { resolveLayerPath } from '../../../../backend/utils/data-layers.ts'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
@@ -20,7 +20,7 @@ import {
   outlookPartition,
   validateOutlookPassword,
   withOutlookDomain,
-} from '../../../../shared/outlook-register.ts'
+} from '../../shared/outlook-register.ts'
 
 interface StoredAccount {
   id: string
