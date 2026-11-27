@@ -140,6 +140,10 @@ export function createEngineService(options: EngineServiceOptions): Server {
         }
         const cancelParam = route(['tasks', ':id', 'cancel'])
         if (method === 'POST' && cancelParam) return sendJson(res, 200, { cancelled: engine.cancelTask(cancelParam.id!) })
+        const pauseParam = route(['tasks', ':id', 'pause'])
+        if (method === 'POST' && pauseParam) return sendJson(res, 200, { paused: engine.pauseTask(pauseParam.id!) })
+        const resumeParam = route(['tasks', ':id', 'resume'])
+        if (method === 'POST' && resumeParam) return sendJson(res, 200, { resumed: engine.resumeTask(resumeParam.id!) })
 
         sendJson(res, 404, { detail: 'not found' })
       } catch (error) {

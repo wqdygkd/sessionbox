@@ -105,4 +105,10 @@ export function registerPikpakGetHandlers(): void {
   safeHandle(ipcMain, CH.TASKS_CANCEL, async (_event, taskId: unknown) => {
     return getEngineFacade().cancelTask(requireId(taskId))
   })
+  safeHandle(ipcMain, CH.TASKS_PAUSE, async (_event, taskId: unknown) => {
+    return getEngineFacade().pauseTask(requireId(taskId))
+  })
+  safeHandle(ipcMain, CH.TASKS_RESUME, async (_event, taskId: unknown) => {
+    return getEngineFacade().resumeTask(requireId(taskId))
+  })
 }

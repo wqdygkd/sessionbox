@@ -39,9 +39,11 @@ export interface TaskFile {
   downloaded: number
   speed: number
   eta: number
+  /** 文件级阶段：pending / restoring / waiting / downloading / verifying / cleaning / done */
+  state?: string
 }
 
-export type TaskStatus = 'queued' | 'running' | 'cancelling' | 'done' | 'partial' | 'error' | 'cancelled'
+export type TaskStatus = 'queued' | 'running' | 'paused' | 'cancelling' | 'done' | 'partial' | 'error' | 'cancelled'
 
 export interface PikpakTask {
   id: string
@@ -71,7 +73,7 @@ export class PikpakEngine {
   private readonly masterKey: string
   private readonly stop?: PikpakStop
   private tasks = new Map<string, PikpakTask>()
-  private stopFlags = new Map<string, { stopped: boolean }>()
+  private stopFlags = new Map<string, { stopped: boolean, paused?: boolean }>()
   private progressSamples = new Map<string, { lastBytes: number, lastAt: number, lastSpeed: number, lastEta: number }>()
   private queue: string[] = []
   private workerRunning = false
@@ -102,7 +104,7 @@ export class PikpakEngine {
    */
   private progress(line: string): void {
     // eslint-disable-next-line no-console -- 见上：引擎在容器里没有平台 logger 可用
-    console.log(line)
+    console.log(`${new Date().toISOString()} ${line}`)
   }
 
   get destRoot(): string {
@@ -218,6 +220,40 @@ export class PikpakEngine {
     task.status = 'cancelling'
     task.updated_at = this.now()
     flag.stopped = true
+    flag.paused = false
+    return true
+  }
+
+  /** 暂停任务：停当前文件但保留 .part 与云端副本，稍后可 resume 续传。 */
+  pauseTask(taskId: string): boolean {
+    const task = this.tasks.get(taskId)
+    const flag = this.stopFlags.get(taskId)
+    if (!task || !flag) return false
+    if (['done', 'error', 'cancelled', 'paused', 'cancelling'].includes(task.status)) return false
+    task.status = 'paused'
+    task.updated_at = this.now()
+    flag.stopped = true
+    flag.paused = true
+    // 还没轮到运行的任务直接从队列里摘掉，避免 runTask 又被拉起
+    this.queue = this.queue.filter(id => id !== taskId)
+    this.addLog(taskId, 'info', '任务已暂停（.part 与云端副本保留，可继续）')
+    return true
+  }
+
+  /** 继续任务：清停止标记并重新入队；断点已持久化在 state.json。 */
+  resumeTask(taskId: string): boolean {
+    const task = this.tasks.get(taskId)
+    const flag = this.stopFlags.get(taskId)
+    if (!task || !flag) return false
+    if (task.status !== 'paused') return false
+    flag.stopped = false
+    flag.paused = false
+    task.status = 'queued'
+    task.updated_at = this.now()
+    // 重新入队后，结束里程碑要能再打一次（否则继续完成看不到「结束」行）
+    this.loggedEnd.delete(taskId)
+    this.addLog(taskId, 'info', '任务已继续')
+    this.enqueue(task.id)
     return true
   }
 
@@ -260,6 +296,7 @@ export class PikpakEngine {
     if (!task) return
     const entry = task.files[node.id] ??= { node_id: node.id, name: node.name, size: node.size, downloaded: 0, speed: 0, eta: 0 }
     entry.downloaded = written
+    entry.state = 'downloading'
     task.current_file = node.id
     task.updated_at = this.now()
 
@@ -288,6 +325,48 @@ export class PikpakEngine {
       this.loggedDoneFiles.add(doneKey)
       const seconds = sample.lastSpeed > 0 ? entry.size / sample.lastSpeed : 0
       this.progress(formatFileDone(index, count, node.name, entry.size, seconds))
+    }
+  }
+
+  /** 更新当前文件的阶段（转存中 / 等就绪 / 下载中 / 校验中 / 清理中），让 UI 不「干等」。 */
+  private setFilePhase(taskId: string, node: PikpakNode, phase: string): void {
+    const task = this.tasks.get(taskId)
+    if (!task) return
+    const entry = task.files[node.id] ??= { node_id: node.id, name: node.name, size: node.size, downloaded: 0, speed: 0, eta: 0 }
+    entry.state = phase
+    task.current_file = node.id
+    task.updated_at = this.now()
+  }
+
+  /** 把 state.json 里已经 done 的文件回填进 task.files，让进度从「9999/10000」而不是「0/10000」开始。 */
+  private async seedCompletedFiles(task: PikpakTask): Promise<void> {
+    const link = await this.links.get(task.link_id)
+    if (!link) return
+    const statePath = path.join(this.destDir, link.folder, '.pikpakget', 'state.json')
+    interface StateFileRecord { state?: string, source_id?: string, name?: string, size?: number }
+    let parsed: { files?: Record<string, StateFileRecord> } | null = null
+    try {
+      parsed = JSON.parse(await readFile(statePath, 'utf8')) as { files?: Record<string, StateFileRecord> }
+    } catch {
+      return
+    }
+    const records = parsed?.files ?? {}
+    const wanted = task.file_ids?.length ? new Set(task.file_ids) : null
+    for (const record of Object.values(records)) {
+      if (record.state !== 'done') continue
+      const nodeId = String(record.source_id ?? '')
+      if (!nodeId) continue
+      if (wanted && !wanted.has(nodeId)) continue
+      const size = Number(record.size) || 0
+      task.files[nodeId] = {
+        node_id: nodeId,
+        name: record.name ?? nodeId,
+        size,
+        downloaded: size,
+        speed: 0,
+        eta: 0,
+        state: 'done',
+      }
     }
   }
 
@@ -459,6 +538,13 @@ export class PikpakEngine {
     task.status = 'running'
     task.updated_at = this.now()
     this.addLog(taskId, 'info', `开始下载：${link.url}`)
+    // 把历史已完成的文件回填进任务进度，避免续传时显示「0/N」
+    await this.seedCompletedFiles(task)
+    const doneCount = Object.values(task.files).filter(file => file.size > 0 && file.downloaded >= file.size).length
+    if (doneCount > 0) {
+      const plannedText = task.planned_files ? `${doneCount}/${task.planned_files}` : `${doneCount}`
+      this.addLog(taskId, 'info', `已有 ${plannedText} 个文件完成，本次继续剩余部分`)
+    }
     this.progress(formatTaskStart(taskId, task.planned_files, task.planned_bytes, this.queueSummary(taskId)))
 
     const dest = task.dest || this.destDir
@@ -475,6 +561,7 @@ export class PikpakEngine {
       verify: false,
       noDelete: false,
     }
+    const parseCache = await this.links.getParseCache(task.link_id)
     const job = {
       url: link.url,
       share_id: link.share_id,
@@ -483,6 +570,11 @@ export class PikpakEngine {
       root_id: link.root_id,
       order: 1,
       key: link.url,
+      // 优先复用解析缓存里的节点清单，续传/勾选下载不再整树重新枚举
+      cached_nodes: parseCache?.cache.nodes ?? null,
+      cached_title: parseCache?.cache.title ?? null,
+      cached_file_num: parseCache?.cache.file_num ?? null,
+      cached_truncated: parseCache?.cache.truncated ?? null,
     }
     const selected = task.file_ids ? new Set(task.file_ids) : null
 
@@ -497,11 +589,12 @@ export class PikpakEngine {
     }
     const stop = (): boolean => flag.stopped || this.stop?.() === true
     const onProgress = (node: PikpakNode, written: number): void => this.setFileProgress(taskId, node, written)
+    const onFilePhase = (node: PikpakNode, phase: string): void => this.setFilePhase(taskId, node, phase)
 
     const excluded = new Set<string>()
     while (true) {
       if (stop()) {
-        this.finalize(taskId, 'cancelled')
+        this.finalize(taskId, flag.paused ? 'paused' : 'cancelled')
         return
       }
       const accountId = await this.accounts.choose(excluded, task.account_id ?? undefined, true)
@@ -528,6 +621,7 @@ export class PikpakEngine {
         // 勾选顺序 = 控制面传来的界面顺序，直接作为下载排队顺序
         selectedOrder: selected ? task.file_ids : null,
         onProgress,
+        onFilePhase,
       })
       let code: number
       try {
@@ -538,7 +632,7 @@ export class PikpakEngine {
         return
       }
       if (stop()) {
-        this.finalize(taskId, 'cancelled')
+        this.finalize(taskId, flag.paused ? 'paused' : 'cancelled')
         return
       }
       if (code === 4) {

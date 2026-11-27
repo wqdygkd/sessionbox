@@ -54,6 +54,8 @@ export interface PipelineOptions {
   /** 勾选文件的下载顺序（调用方给的界面顺序）；缺省时退回体积升序 */
   selectedOrder?: readonly string[] | null
   onProgress?: (node: PikpakNode, written: number, elapsed: number) => void
+  /** 文件阶段回调：restoring / waiting / downloading / verifying / cleaning / done */
+  onFilePhase?: (node: PikpakNode, phase: string) => void
 }
 
 interface LinkState {
@@ -290,6 +292,7 @@ export class Pipeline {
   readonly selectedFileIds: Set<string> | null
   readonly selectedOrder: readonly string[] | null
   readonly onProgress?: (node: PikpakNode, written: number, elapsed: number) => void
+  readonly onFilePhase?: (node: PikpakNode, phase: string) => void
   readonly state: State
   private created = new Set<string>()
   private usedNames = new Map<string, string>()
@@ -310,6 +313,7 @@ export class Pipeline {
     this.selectedFileIds = options.selectedFileIds ?? null
     this.selectedOrder = options.selectedOrder ?? null
     this.onProgress = options.onProgress
+    this.onFilePhase = options.onFilePhase
     this.state = new State(
       options.args.stateDir ? path.join(options.args.stateDir, 'state.json') : null,
       options.args.seriesRoot || null,
@@ -359,13 +363,39 @@ export class Pipeline {
 
   // ----------------------------------------------------------------- planning
   async inventory(job: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const walked = await this.client.walkShare(
-      String(job.share_id),
-      String(job.pass_code ?? ''),
-      20000,
-      String(job.root_id ?? ''),
-    )
-    const allNodes = walked.nodes as PikpakNode[]
+    const shareId = String(job.share_id)
+    const passCode = String(job.pass_code ?? '')
+    const rootId = String(job.root_id ?? '')
+    // 断点续传 / 勾选下载优先复用解析缓存里的节点清单，只补发一次 shareInfo 拿 pass_code_token，
+    // 避免每次重跑都整树重新枚举（那是「卡半天」的主因）。
+    const cached = Array.isArray(job.cached_nodes) ? (job.cached_nodes as PikpakNode[]) : null
+
+    let allNodes: PikpakNode[]
+    let token: string
+    let title: string
+    let truncated: boolean
+
+    if (cached && cached.length) {
+      this.log(`复用已解析的文件清单（${cached.filter(node => !node.is_folder).length} 个文件），跳过整树重新枚举`, 'info')
+      const info = await this.client.shareInfo(shareId, passCode)
+      const status = String(info.share_status)
+      if (status && status !== 'OK') {
+        const reason = String(info.share_status_text || '') || '服务端未提供说明'
+        throw new PikpakError(`分享不可用（${status}）：${reason}`)
+      }
+      token = String(info.pass_code_token)
+      title = String(info.title || job.cached_title || '')
+      allNodes = cached
+      truncated = Boolean(job.cached_truncated)
+    } else {
+      const walked = await this.client.walkShare(shareId, passCode, 20000, rootId)
+      allNodes = walked.nodes as PikpakNode[]
+      token = String(walked.pass_code_token ?? '')
+      title = String(walked.title ?? '')
+      truncated = Boolean(walked.truncated)
+      this.log(`分享清单就绪：${allNodes.filter(node => !node.is_folder).length} 个文件`, 'info')
+    }
+
     let files = allNodes.filter(node => !node.is_folder)
     let skipped = 0
     if (this.skipExt.size) {
@@ -380,13 +410,13 @@ export class Pipeline {
       files = kept
     }
     return {
-      title: String(walked.title ?? ''),
-      token: String(walked.pass_code_token ?? ''),
+      title,
+      token,
       files,
       total: files.reduce((sum, node) => sum + node.size, 0),
       folder_nodes: allNodes.filter(node => node.is_folder),
       skipped,
-      truncated: Boolean(walked.truncated),
+      truncated,
     }
   }
 
@@ -415,6 +445,7 @@ export class Pipeline {
 
   async restoreOne(job: Record<string, unknown>, node: PikpakNode, record: FileRecord, token: string): Promise<string> {
     if (!this.args.seriesRoot) throw new PikpakError('没有网盘临时目录，停止转存')
+    this.log(`转存到云盘临时目录：${node.name}`, 'info')
     const workspace = await this.client.prepareWorkspace()
     const before = new Set((await this.client.listFolder(workspace)).map(item => String(item.id)))
     const made = await this.client.restore(String(job.share_id), token, [node.id], workspace)
@@ -440,6 +471,7 @@ export class Pipeline {
         record.restored_id = restored
         record.account_id = this.accountId ?? null
         await this.state.save()
+        this.log(`转存完成：${node.name}`, 'info')
         return restored
       }
       if (Date.now() > deadline) throw new PikpakError(`转存后 ${POLL_TIMEOUT / 60} 分钟内没看到新文件`)
@@ -561,6 +593,8 @@ export class Pipeline {
   async promote(part: string, final: string, node: PikpakNode, record: FileRecord | null): Promise<string> {
     const expected = node.hash
     if (expected) {
+      this.onFilePhase?.(node, 'verifying')
+      this.log(`校验内容 hash：${node.name}`, 'info')
       const piece = await verifyContent(part, expected, this.hashHint ? [this.hashHint, ...PIECE_SIZES.filter(s => s !== this.hashHint)] : PIECE_SIZES)
       if (piece === null) {
         const reason = `云端 ${expected.slice(0, 16)}… 无候选分片命中`
@@ -771,6 +805,7 @@ export class Pipeline {
         record.state = 'done'
         record.error = null
         await this.state.save()
+        this.onFilePhase?.(node, 'done')
         continue
       }
       if (record.state === 'done' || record.state === 'downloaded') record.state = 'pending'
@@ -795,6 +830,7 @@ export class Pipeline {
       }
 
       if (this.filesDone && this.args.gap) {
+        this.log(`文件间隔 ${this.args.gap}s 后继续下一个文件`, 'info')
         if (await this.waitGap(this.args.gap)) {
           link.status = 'partial'
           await this.state.save()
@@ -811,11 +847,18 @@ export class Pipeline {
       record.state = 'restoring'
       record.attempts += 1
       await this.state.save()
+      this.onFilePhase?.(node, 'restoring')
+      this.log(`开始处理：${node.name}`, 'info')
       try {
         const restored = await this.reuseOrRestore(job, node, record, String(report.token ?? ''))
+        this.onFilePhase?.(node, 'waiting')
+        this.log(`等待云端就绪：${node.name}`, 'info')
         await this.waitReady(restored, node.size)
+        this.onFilePhase?.(node, 'downloading')
+        this.log(`开始下载：${node.name}`, 'info')
         const [local, how] = await this.fetchTo(restored, node, parentDir, record)
         if (how === 'unverified') {
+          this.onFilePhase?.(node, 'cleaning')
           await this.forget([restored], node.size)
           this.filesDone += 1
           await this.state.save()
@@ -825,6 +868,8 @@ export class Pipeline {
         record.local = local
         record.seconds = Math.round((Date.now() - started) / 10) / 100
         await this.state.save()
+        this.log(`下载完成：${node.name}`, 'info')
+        this.onFilePhase?.(node, 'cleaning')
         await this.forget([restored], node.size)
         record.state = 'done'
         record.error = null
@@ -833,6 +878,7 @@ export class Pipeline {
         }
         record.quarantined = null
         await this.state.save()
+        this.onFilePhase?.(node, 'done')
         this.filesDone += 1
         this.bytesDone += node.size
         this.throttleHits = 0

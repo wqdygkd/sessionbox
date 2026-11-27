@@ -24,10 +24,13 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
   const whoami = ref<Record<string, PikpakGetWhoami>>({})
   const links = ref<PikpakGetLink[]>([])
   const tasks = ref<PikpakGetTask[]>([])
-  const parse = ref<PikpakGetParseResult | null>(null)
+  /** 每个分享链接一份解析结果（卡片式：点开哪张解析哪张，解析缓存复用避免整树重扫） */
+  const parseByLink = ref<Record<string, PikpakGetParseResult>>({})
+  /** 每个分享链接独立的勾选文件 id */
+  const selectedByLink = ref<Record<string, string[]>>({})
+  /** 当前展开文件明细的分享卡片 id */
+  const expandedLinks = ref<string[]>([])
   const parsingLinkId = ref<string | null>(null)
-  const selectedFileIds = ref<string[]>([])
-  const selectedLinkId = ref<string | null>(null)
   const sortKey = ref<PikpakGetNodeSortKey>('default')
   /** 大小默认「大到小」，名 / 后缀默认升序 */
   const sortDesc = ref(false)
@@ -37,14 +40,14 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
   const lastRefreshedAt = ref<number | null>(null)
   /** 最近一次拉取失败的说明；非空表示队列数字已过期 */
   const refreshError = ref('')
-  /** 右侧任务面板是否打开（决定轮询节奏） */
-  const panelOpen = ref(false)
   /** 轮询是否启用（有连接时才开） */
   const polling = ref(false)
+  /** 任务列表现在常驻页面（卡片内联显示），无需独立面板开关；保留字段兼容 poll-policy */
+  const panelOpen = ref(false)
   let pollTimer: ReturnType<typeof setTimeout> | null = null
 
   const activeTasks = computed(() => tasks.value.filter(task =>
-    task.status === 'queued' || task.status === 'running' || task.status === 'cancelling',
+    task.status === 'queued' || task.status === 'running' || task.status === 'paused' || task.status === 'cancelling',
   ))
 
   const queuedTasks = computed(() => tasks.value.filter(task => task.status === 'queued'))
@@ -55,27 +58,14 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     bytes: queuedTasks.value.reduce((sum, task) => sum + (task.plannedBytes ?? 0), 0),
   }))
 
-  const fileNodes = computed(() => (parse.value?.nodes ?? []).filter(node => !node.isFolder))
-  const selectedCount = computed(() => selectedFileIds.value.length)
-  const selectedBytes = computed(() => fileNodes.value
-    .filter(node => selectedFileIds.value.includes(node.id))
-    .reduce((sum, node) => sum + node.size, 0))
-
-  /** 解析结果的展示顺序（深度优先 + 当前排序），下载排队也用它 */
-  const orderedNodes = computed(() => flattenPikpakNodes(parse.value?.nodes ?? [], sortKey.value, sortDesc.value))
-  const orderedFileIds = computed(() => orderedNodes.value.filter(node => !node.isFolder).map(node => node.id))
-  /** 已勾选文件的下载顺序：界面看到什么次序，就按什么次序下 */
-  const selectedDownloadOrder = computed(() => orderedFileIds.value.filter(id => selectedFileIds.value.includes(id)))
-
-  /** 活跃任务里的文件：nodeId → 「正在下」/「排队中」，供左侧解析树打标记 */
+  /** 活跃任务里的文件：nodeId → 「正在下」/「排队中」，供解析树打标记 */
   const downloadMarks = computed(() => {
     const marks = new Map<string, 'running' | 'queued'>()
     for (const task of tasks.value) {
-      if (task.status !== 'queued' && task.status !== 'running' && task.status !== 'cancelling') continue
+      if (task.status !== 'queued' && task.status !== 'running' && task.status !== 'paused' && task.status !== 'cancelling') continue
       // fileIds 是任务计划（含还没轮到的文件）；老任务 / 全选任务退回按 files 记录取键
       const ids = task.fileIds?.length ? task.fileIds : Object.keys(task.files)
       for (const id of ids) {
-        // 同一个文件若已在另一任务里「正在下」，优先级高于排队
         if (marks.get(id) === 'running') continue
         const running = task.status === 'running' && task.currentFile === id
         marks.set(id, running ? 'running' : 'queued')
@@ -83,6 +73,39 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     }
     return marks
   })
+
+  // ---- 每个分享链接的解析 / 勾选状态 ----
+  function parseFor(linkId: string): PikpakGetParseResult | null {
+    return parseByLink.value[linkId] ?? null
+  }
+
+  function fileNodesFor(linkId: string): PikpakGetParseResult['nodes'] {
+    return (parseByLink.value[linkId]?.nodes ?? []).filter(node => !node.isFolder)
+  }
+
+  function selectedFor(linkId: string): string[] {
+    return selectedByLink.value[linkId] ?? []
+  }
+
+  function selectedCountFor(linkId: string): number {
+    return selectedFor(linkId).length
+  }
+
+  function selectedBytesFor(linkId: string): number {
+    const ids = new Set(selectedFor(linkId))
+    return fileNodesFor(linkId).filter(node => ids.has(node.id)).reduce((sum, node) => sum + node.size, 0)
+  }
+
+  function orderedFileIdsFor(linkId: string): string[] {
+    return flattenPikpakNodes(parseByLink.value[linkId]?.nodes ?? [], sortKey.value, sortDesc.value)
+      .filter(node => !node.isFolder)
+      .map(node => node.id)
+  }
+
+  function selectedDownloadOrderFor(linkId: string): string[] {
+    const wanted = new Set(selectedFor(linkId))
+    return orderedFileIdsFor(linkId).filter(id => wanted.has(id))
+  }
 
   function setSortKey(key: PikpakGetNodeSortKey): void {
     sortKey.value = key
@@ -115,6 +138,10 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
       connection.value = await invoke<PikpakGetConnectionView | null>(channels().CONNECTION_GET)
       if (connection.value) {
         await Promise.all([refreshAccounts(), refreshLinks(), refreshTasks()])
+        // 后台补解析所有链接（命中解析缓存，很快）：卡片未展开也能显示整体进度
+        for (const link of links.value) {
+          if (!parseByLink.value[link.id]) void parseLink(link.id).catch(() => undefined)
+        }
         void testConnection()
         startPolling()
       }
@@ -180,86 +207,93 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     links.value = await invoke<PikpakGetLink[]>(channels().LINKS_LIST)
   }
 
-  async function addLink(url: string, folder?: string, passCode?: string): Promise<void> {
-    await invoke(channels().LINKS_ADD, url, folder, passCode)
+  async function addLink(url: string, folder?: string, passCode?: string): Promise<string | null> {
+    const added = await invoke<PikpakGetLink>(channels().LINKS_ADD, url, folder, passCode)
     await refreshLinks()
+    if (added?.id) void parseLink(added.id).catch(() => undefined)
+    return added?.id ?? null
   }
 
   async function updateLink(linkId: string, patch: { title?: string, folder?: string, passCode?: string, url?: string }): Promise<void> {
     await invoke(channels().LINKS_UPDATE, linkId, patch)
-    if (patch.url && parse.value?.linkId === linkId) parse.value = null
+    if (patch.url) {
+      delete parseByLink.value[linkId]
+      delete selectedByLink.value[linkId]
+    }
     await refreshLinks()
   }
 
   async function deleteLink(linkId: string): Promise<void> {
     await invoke(channels().LINKS_DELETE, linkId)
-    if (parse.value?.linkId === linkId) parse.value = null
-    if (selectedLinkId.value === linkId) selectedLinkId.value = null
-    selectedFileIds.value = []
+    delete parseByLink.value[linkId]
+    delete selectedByLink.value[linkId]
+    expandedLinks.value = expandedLinks.value.filter(id => id !== linkId)
     await refreshLinks()
   }
 
-  /** 解析请求序号：快速点选不同分享时只采纳最后一次，避免先发后到的旧结果覆盖新分享 */
-  let parseSeq = 0
+  /** 每个链接的解析请求序号：同一链接快速重复解析只采纳最后一次，不同链接互不干扰 */
+  const parseSeqByLink = new Map<string, number>()
 
-  async function parseLink(linkId: string, force = false): Promise<void> {
-    const seq = ++parseSeq
-    // 切到另一条分享时立刻清空右侧：解析要等一次 walk_share 往返，
-    // 期间继续挂着上一个分享的文件树，会让人以为「点了没反应」。
-    // 同一条分享的「重新解析」保留旧内容，避免闪空。
-    if (parse.value && parse.value.linkId !== linkId) {
-      parse.value = null
-      selectedFileIds.value = []
-    }
+  async function parseLink(linkId: string, force = false): Promise<PikpakGetParseResult | null> {
+    const seq = (parseSeqByLink.get(linkId) ?? 0) + 1
+    parseSeqByLink.set(linkId, seq)
     parsingLinkId.value = linkId
-    selectedLinkId.value = linkId
     error.value = ''
     try {
       const result = await invoke<PikpakGetParseResult>(channels().LINKS_PARSE, linkId, force)
-      if (seq !== parseSeq) return
-      // 解析结果缺 linkId（引擎契约漂移 / 旧版 NAS 镜像）时回填请求用的 id，
-      // 否则后续「重新解析 / 删除记录 / 下载选中」会拿 undefined 撞主进程的 ID 校验。
-      parse.value = { ...result, linkId: result.linkId || linkId }
-      selectedFileIds.value = []
+      if (parseSeqByLink.get(linkId) !== seq) return null
+      // 解析结果缺 linkId（引擎契约漂移 / 旧版 NAS 镜像）时回填请求用的 id
+      parseByLink.value[linkId] = { ...result, linkId: result.linkId || linkId }
+      return parseByLink.value[linkId]!
     } catch (cause) {
-      if (seq !== parseSeq) return
+      if (parseSeqByLink.get(linkId) !== seq) return null
       fail(cause)
+      return null
     } finally {
-      // 只有最后一次请求能收尾，否则旧请求会提前关掉新请求的解析中状态
-      if (seq === parseSeq) parsingLinkId.value = null
+      if (parseSeqByLink.get(linkId) === seq) parsingLinkId.value = null
     }
   }
 
-  async function selectLink(linkId: string, force = false): Promise<void> {
-    selectedLinkId.value = linkId
-    await parseLink(linkId, force)
+  /** 展开 / 收起一张分享卡片；首次展开时自动解析（会命中解析缓存，不重扫） */
+  async function toggleExpand(linkId: string): Promise<void> {
+    const index = expandedLinks.value.indexOf(linkId)
+    if (index >= 0) {
+      expandedLinks.value = expandedLinks.value.filter(id => id !== linkId)
+      return
+    }
+    expandedLinks.value = [...expandedLinks.value, linkId]
+    if (!parseByLink.value[linkId]) {
+      await parseLink(linkId).catch(() => undefined)
+    }
   }
 
-  function toggleFile(nodeId: string): void {
-    const index = selectedFileIds.value.indexOf(nodeId)
-    if (index >= 0) selectedFileIds.value = selectedFileIds.value.filter(item => item !== nodeId)
-    else selectedFileIds.value = [...selectedFileIds.value, nodeId]
+  function toggleFile(linkId: string, nodeId: string): void {
+    const current = selectedFor(linkId)
+    const index = current.indexOf(nodeId)
+    if (index >= 0) selectedByLink.value[linkId] = current.filter(item => item !== nodeId)
+    else selectedByLink.value[linkId] = [...current, nodeId]
   }
 
-  function selectAllFiles(): void {
-    selectedFileIds.value = fileNodes.value.map(node => node.id)
+  function selectAllFiles(linkId: string): void {
+    selectedByLink.value[linkId] = fileNodesFor(linkId).map(node => node.id)
   }
 
-  function clearSelection(): void {
-    selectedFileIds.value = []
+  function clearSelection(linkId: string): void {
+    selectedByLink.value[linkId] = []
   }
 
   /** 批量勾选/取消一组文件（文件夹勾选用） */
-  function toggleFiles(ids: string[]): void {
-    const allSelected = ids.length > 0 && ids.every(id => selectedFileIds.value.includes(id))
+  function toggleFiles(linkId: string, ids: string[]): void {
+    const current = new Set(selectedFor(linkId))
+    const allSelected = ids.length > 0 && ids.every(id => current.has(id))
     if (allSelected) {
-      selectedFileIds.value = selectedFileIds.value.filter(id => !ids.includes(id))
+      selectedByLink.value[linkId] = [...current].filter(id => !ids.includes(id))
     } else {
-      selectedFileIds.value = [...new Set([...selectedFileIds.value, ...ids])]
+      selectedByLink.value[linkId] = [...new Set([...current, ...ids])]
     }
   }
 
-  /** 删除已下载记录（重置为未下载），返回删除条数 */
+  /** 删除指定文件的已下载记录（重置为未下载），返回删除条数 */
   async function resetRecords(linkId: string, fileIds: string[]): Promise<number> {
     const result = await invoke<{ reset: number }>(channels().LINKS_RESET_RECORDS, linkId, fileIds)
     return result.reset
@@ -299,11 +333,11 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     return task
   }
 
-  /** 下载当前勾选（按展示顺序）；没有可下的返回 null，由调用方决定提示文案 */
-  async function downloadSelected(): Promise<PikpakGetTask | null> {
-    const current = parse.value
-    if (!current || !selectedFileIds.value.length) return null
-    return startDownload({ linkId: current.linkId, fileIds: selectedDownloadOrder.value })
+  /** 下载某张卡片里当前勾选的文件（按展示顺序）；没有可下的返回 null */
+  async function downloadSelected(linkId: string): Promise<PikpakGetTask | null> {
+    const ids = selectedDownloadOrderFor(linkId)
+    if (!ids.length) return null
+    return startDownload({ linkId, fileIds: ids })
   }
 
   async function cancelTask(taskId: string): Promise<void> {
@@ -311,11 +345,14 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     await refreshTasks().catch(() => undefined)
   }
 
-  /** 任务面板开合时切换轮询节奏（打开时 1s，收起后按任务状态回落） */
-  function setPanelOpen(open: boolean): void {
-    if (panelOpen.value === open) return
-    panelOpen.value = open
-    scheduleNextPoll()
+  async function pauseTask(taskId: string): Promise<void> {
+    await invoke(channels().TASKS_PAUSE, taskId)
+    await refreshTasks().catch(() => undefined)
+  }
+
+  async function resumeTask(taskId: string): Promise<void> {
+    await invoke(channels().TASKS_RESUME, taskId)
+    await refreshTasks().catch(() => undefined)
   }
 
   function scheduleNextPoll(): void {
@@ -352,10 +389,10 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     whoami,
     links,
     tasks,
-    parse,
+    parseByLink,
+    selectedByLink,
+    expandedLinks,
     parsingLinkId,
-    selectedFileIds,
-    selectedLinkId,
     sortKey,
     sortDesc,
     loading,
@@ -364,12 +401,14 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     queueSummary,
     lastRefreshedAt,
     refreshError,
-    setPanelOpen,
-    fileNodes,
-    selectedCount,
-    selectedBytes,
-    selectedDownloadOrder,
     downloadMarks,
+    parseFor,
+    fileNodesFor,
+    selectedFor,
+    selectedCountFor,
+    selectedBytesFor,
+    orderedFileIdsFor,
+    selectedDownloadOrderFor,
     setSortKey,
     toggleSortDesc,
     init,
@@ -387,7 +426,7 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     updateLink,
     deleteLink,
     parseLink,
-    selectLink,
+    toggleExpand,
     toggleFile,
     selectAllFiles,
     clearSelection,
@@ -399,5 +438,7 @@ export const usePikpakGetStore = defineStore('pikpakGet/state', () => {
     startDownload,
     downloadSelected,
     cancelTask,
+    pauseTask,
+    resumeTask,
   }
 })

@@ -35,6 +35,8 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     RulesPanel: typeof import('./tools/interceptor/renderer/components/RulesPanel.vue')['default']
+    ShareCard: typeof import('./tools/pikpak-get/renderer/components/ShareCard.vue')['default']
+    ShareCardsPane: typeof import('./tools/pikpak-get/renderer/components/ShareCardsPane.vue')['default']
     TargetsPanel: typeof import('./tools/interceptor/renderer/components/TargetsPanel.vue')['default']
     TasksPanel: typeof import('./tools/pikpak-get/renderer/components/TasksPanel.vue')['default']
     ToolFormPane: typeof import('./renderer/shared/components/workspace/ToolFormPane.vue')['default']

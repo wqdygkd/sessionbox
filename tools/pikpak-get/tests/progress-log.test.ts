@@ -39,7 +39,7 @@ test('formatDuration 分 / 时两档', () => {
 })
 
 test('formatQueue 空闲 / 排队两种说法', () => {
-  assert.equal(formatQueue(IDLE), '队列空闲')
+  assert.equal(formatQueue(IDLE), '排队 0 个任务')
   assert.equal(formatQueue(BUSY), '排队 2 个任务 · 7 个文件 · 1.2GiB')
 })
 
@@ -59,7 +59,7 @@ test('入队 / 进度 / 结束三类行都带前缀且含队列信息', () => {
 
   const end = formatTaskEnd('task-1', 'done', 3, 3, IDLE)
   assert.ok(end.includes('结束 task-1 done（3/3 个文件）'))
-  assert.ok(end.includes('队列空闲'))
+  assert.ok(end.includes('排队 0 个任务'))
 })
 
 test('文件完成行给出用时与均速', () => {

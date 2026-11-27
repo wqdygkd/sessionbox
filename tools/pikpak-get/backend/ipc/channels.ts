@@ -25,6 +25,8 @@ export const PIKPAK_GET_IPC_CHANNELS = {
   TASKS_GET: 'pikpak-get:tasks:get',
   TASKS_START: 'pikpak-get:tasks:start',
   TASKS_CANCEL: 'pikpak-get:tasks:cancel',
+  TASKS_PAUSE: 'pikpak-get:tasks:pause',
+  TASKS_RESUME: 'pikpak-get:tasks:resume',
 } as const
 
 export type PikpakGetIpcChannel = (typeof PIKPAK_GET_IPC_CHANNELS)[keyof typeof PIKPAK_GET_IPC_CHANNELS]

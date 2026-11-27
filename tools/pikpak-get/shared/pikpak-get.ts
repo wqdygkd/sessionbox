@@ -91,11 +91,14 @@ export interface PikpakGetTaskFile {
   downloaded: number
   speed: number
   eta: number
+  /** 文件级阶段：pending / restoring / waiting / downloading / verifying / cleaning / done */
+  state?: string
 }
 
 export type PikpakGetTaskStatus
   = | 'queued'
     | 'running'
+    | 'paused'
     | 'cancelling'
     | 'done'
     | 'partial'

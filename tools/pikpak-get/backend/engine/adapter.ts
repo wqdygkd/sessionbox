@@ -43,6 +43,8 @@ export interface PikpakEngineFacade {
   getTask: (taskId: string) => Promise<PikpakGetTask>
   startTask: (input: PikpakGetTaskInput) => Promise<PikpakGetTask>
   cancelTask: (taskId: string) => Promise<{ cancelled: boolean }>
+  pauseTask: (taskId: string) => Promise<{ paused: boolean }>
+  resumeTask: (taskId: string) => Promise<{ resumed: boolean }>
 }
 
 // ------------------------------------------------------------ 本机内嵌 facade
@@ -165,6 +167,14 @@ class LocalEngineFacade implements PikpakEngineFacade {
   async cancelTask(taskId: string): Promise<{ cancelled: boolean }> {
     return { cancelled: this.engine().cancelTask(taskId) }
   }
+
+  async pauseTask(taskId: string): Promise<{ paused: boolean }> {
+    return { paused: this.engine().pauseTask(taskId) }
+  }
+
+  async resumeTask(taskId: string): Promise<{ resumed: boolean }> {
+    return { resumed: this.engine().resumeTask(taskId) }
+  }
 }
 
 // ---------------------------------------------------------------- NAS facade
@@ -250,6 +260,8 @@ class NasEngineFacade implements PikpakEngineFacade {
   }
 
   cancelTask(taskId: string) { return this.request<{ cancelled: boolean }>('POST', `/tasks/${taskId}/cancel`) }
+  pauseTask(taskId: string) { return this.request<{ paused: boolean }>('POST', `/tasks/${taskId}/pause`) }
+  resumeTask(taskId: string) { return this.request<{ resumed: boolean }>('POST', `/tasks/${taskId}/resume`) }
 }
 
 // ------------------------------------------------------------------ 选择门面

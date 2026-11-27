@@ -4,6 +4,10 @@ everydaytool（`edt`，包名 `everydaytool`）多功能工具平台的**工程�
 
 > **UI 设计规范不在本文件**：设计令牌、组件库、布局与动效、半透明与玻璃的唯一权威是 [DESIGN.md](./DESIGN.md)。改任何 UI 之前先读它的 §3（令牌）、§5（外壳）、§6（首页）、§8（工具页）、§13（布局基线）。
 
+## Agent 编排
+
+- **子 agent 并发上限 2 个**：同一时间最多 2 个运行中的子 agent。分批推进——先放 ≤2 个、收完结果再放下一批，禁止一上来全量并行（接口承载有限，超出会失败）。
+
 ## 项目概览
 
 Electron + Vue 3 + Pinia + Reka UI + Vite + SCSS 多工具平台，内置 9 个工具模块（interceptor / offline-pack / treease-editor / wxp-enhancer / id-card-generator / skill-manager / tweb-cache / workbuddy2api-panel / outlook-register）。

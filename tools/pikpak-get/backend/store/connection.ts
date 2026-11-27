@@ -34,13 +34,23 @@ function normalizeUrl(raw: string): string {
   return trimmed.replace(/\/+$/, '')
 }
 
+const FALLBACK_NAMES = new Set(['本机引擎', 'NAS 引擎'])
+
+/** 去掉自动生成的兜底名：兜底名按 mode 现算，不该落盘；只有用户自定义名才保留 */
+function storedName(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim()
+  return FALLBACK_NAMES.has(trimmed) ? '' : trimmed
+}
+
 export function getConnectionView(): PikpakGetConnectionView | null {
   const stored = readConnection()
+  const fallback = stored.mode === 'local' ? '本机引擎' : 'NAS 引擎'
+  const name = storedName(stored.name) || fallback
   if (stored.mode === 'local') {
-    return { mode: 'local', name: stored.name || '本机引擎', url: '本机（内嵌）', hasToken: true }
+    return { mode: 'local', name, url: '本机（内嵌）', hasToken: true }
   }
   if (!stored.url) return null
-  return { mode: 'nas', name: stored.name || 'NAS 引擎', url: stored.url, hasToken: Boolean(stored.tokenSealed) }
+  return { mode: 'nas', name, url: stored.url, hasToken: Boolean(stored.tokenSealed) }
 }
 
 export function setConnection(input: PikpakGetConnectionInput): PikpakGetConnectionView {
@@ -48,7 +58,8 @@ export function setConnection(input: PikpakGetConnectionInput): PikpakGetConnect
   const existing = readConnection()
   const mode: PikpakGetEngineMode = input.mode === 'local' ? 'local' : 'nas'
   const fallbackName = mode === 'local' ? '本机引擎' : 'NAS 引擎'
-  const name = (input.name ?? existing.name ?? fallbackName).trim() || fallbackName
+  // 显式给的自定义名才落盘；空名 / 兜底名都不落盘，显示时按 mode 现算兜底
+  const name = storedName(input.name) || storedName(existing.name)
 
   let url = ''
   let tokenSealed = ''
@@ -62,6 +73,7 @@ export function setConnection(input: PikpakGetConnectionInput): PikpakGetConnect
 
   writeJsonDocument(connectionPath(), { mode, name, url, tokenSealed })
 
-  if (mode === 'local') return { mode, name, url: '本机（内嵌）', hasToken: true }
-  return { mode, name, url, hasToken: Boolean(tokenSealed) }
+  const displayName = name || fallbackName
+  if (mode === 'local') return { mode, name: displayName, url: '本机（内嵌）', hasToken: true }
+  return { mode, name: displayName, url, hasToken: Boolean(tokenSealed) }
 }

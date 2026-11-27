@@ -1,24 +1,18 @@
 <script setup lang="ts">
 import { useToolPaneActive } from '@renderer/shared/components/ui/overlay-target'
-import { toast } from 'vue-sonner'
 import ToolFormPane from '../../../../renderer/shared/components/workspace/ToolFormPane.vue'
 import ToolSurface from '../../../../renderer/shared/components/workspace/ToolSurface.vue'
 import { humanPikpakBytes } from '../../shared/pikpak-get'
 import ConnectionAccountsPane from '../components/ConnectionAccountsPane.vue'
-import LinksPane from '../components/LinksPane.vue'
-import ParsePane from '../components/ParsePane.vue'
-import TasksPanel from '../components/TasksPanel.vue'
+import ShareCardsPane from '../components/ShareCardsPane.vue'
 import { usePikpakGetStore } from '../stores/pikpakGetStore'
 
 const store = usePikpakGetStore()
 const paneActive = useToolPaneActive()
 
-const tasksOpen = ref(false)
-
-const connected = computed(() => Boolean(store.connection))
-const connectionName = computed(() => store.connection?.name ?? '未连接引擎')
 const queueSummary = computed(() => store.queueSummary)
 const refreshError = computed(() => store.refreshError)
+
 /**
  * 标题栏里的队列状态：正常显示「排队 N 个任务 · …」；
  * 轮询失败时改显示「队列已过期 · 最后更新 hh:mm:ss」，避免把冻结的数字当成实时。
@@ -36,15 +30,6 @@ const queueStatus = computed<{ text: string, stale: boolean }>(() => {
   return { text: `排队 ${tasks} 个任务 · ${files} 个文件 · ${humanPikpakBytes(bytes)}`, stale: false }
 })
 
-async function testConnection(): Promise<void> {
-  try {
-    await store.testConnection()
-    toast.success('引擎连接正常')
-  } catch (error) {
-    toast.error((error as Error).message || '引擎连接失败')
-  }
-}
-
 onMounted(async () => {
   try {
     await store.init()
@@ -61,10 +46,6 @@ onUnmounted(() => {
 <template>
   <div class="pikpak-get-page tool-page">
     <Teleport v-if="paneActive" defer to="#app-topbar-state">
-      <span class="tb-state" :class="connected ? 'is-ok' : 'is-off'">
-        <i class="tb-dot" />
-        {{ connectionName }}
-      </span>
       <span
         v-if="queueStatus.text"
         class="tb-queue"
@@ -73,22 +54,12 @@ onUnmounted(() => {
       >{{ queueStatus.text }}</span>
     </Teleport>
 
-    <Teleport v-if="paneActive" defer to="#app-topbar-actions">
-      <UiIconButton v-if="connected" icon="refresh" label="测试引擎连接" @click="testConnection" />
-    </Teleport>
-
     <ToolSurface class="pikpak-get-surface">
       <div class="workspace">
         <ToolFormPane title="PikPak 下载">
           <ConnectionAccountsPane />
-          <LinksPane />
         </ToolFormPane>
-        <ParsePane
-          :tasks-open="tasksOpen"
-          @download-started="tasksOpen = true"
-          @open-tasks="tasksOpen = !tasksOpen"
-        />
-        <TasksPanel v-model="tasksOpen" />
+        <ShareCardsPane />
       </div>
     </ToolSurface>
   </div>
@@ -114,39 +85,6 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-}
-
-.tb-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-.tb-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-text-tertiary);
-}
-
-.tb-state.is-ok {
-  color: var(--color-success);
-
-  .tb-dot {
-    background: var(--color-success);
-  }
-}
-
-.tb-state.is-off {
-  color: var(--color-warning);
-
-  .tb-dot {
-    background: var(--color-warning);
-  }
 }
 
 .tb-queue {

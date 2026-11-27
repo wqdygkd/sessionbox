@@ -88,7 +88,15 @@ export function mapTask(task: PikpakTask): PikpakGetTask {
     currentFile: task.current_file,
     files: Object.fromEntries(Object.entries(task.files).map(([key, value]) => [
       key,
-      { nodeId: value.node_id, name: value.name, size: value.size, downloaded: value.downloaded, speed: value.speed ?? 0, eta: value.eta ?? 0 },
+      {
+        nodeId: value.node_id,
+        name: value.name,
+        size: value.size,
+        downloaded: value.downloaded,
+        speed: value.speed ?? 0,
+        eta: value.eta ?? 0,
+        ...(value.state ? { state: value.state } : {}),
+      },
     ])),
     logs: task.logs,
     error: task.error,

@@ -71,11 +71,12 @@ async function readAllBody(
   stop: PikpakStop | undefined,
   idleTimeoutMs: number,
   onProgress: ((written: number, elapsed: number) => void) | undefined,
+  base = 0,
 ): Promise<number> {
   if (!res.body) throw new PikpakError('上游未返回文件流')
   const reader = res.body.getReader()
   const started = Date.now()
-  let written = 0
+  let written = base
 
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   const arm = () => {
@@ -127,12 +128,13 @@ export async function downloadStream(
     throw new PikpakError(`下载被拒: HTTP ${res.status}`, { status: res.status, throttled: [403, 429, 503].includes(res.status) })
   }
 
-  let written = resumeFrom
-  if (resumeFrom > 0 && res.status !== 206) written = 0
-
-  const handle = await open(target, written > 0 ? 'a' : 'w')
+  // 服务器返回 206 才真正续传：append 模式、计数从已下载字节接着算；
+  // 服务器忽略 Range 时（200）重下，计数从 0 算、文件截断重写。
+  const appendBase = resumeFrom > 0 && res.status === 206 ? resumeFrom : 0
+  const handle = await open(target, appendBase > 0 ? 'a' : 'w')
+  let written = 0
   try {
-    written = await readAllBody(res, handle, stop, idleTimeoutMs, onProgress)
+    written = await readAllBody(res, handle, stop, idleTimeoutMs, onProgress, appendBase)
   } finally {
     await handle.close()
   }

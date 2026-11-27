@@ -42,7 +42,9 @@ export function formatPercent(done: number, total: number): string {
 }
 
 export function formatQueue(queue: QueueSummary): string {
-  if (queue.tasks <= 0) return '队列空闲'
+  // 「排队 0 个任务」而不是「队列空闲」：空闲只代表没有等待中的任务，
+  // 不代表整个引擎没在干活（正在下载的任务不在这里计数）。
+  if (queue.tasks <= 0) return '排队 0 个任务'
   return `排队 ${queue.tasks} 个任务 · ${queue.files} 个文件 · ${formatBytes(queue.bytes)}`
 }
 
