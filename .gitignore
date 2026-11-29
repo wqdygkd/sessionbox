@@ -25,3 +25,8 @@ browser-extension/bridge-token.json
 browser-extension/.output/**/bridge-token.json
 cache
 
+# 第三方源码：本地克隆，不入库。来源 / 固定 commit / 构建方式见 vendor/README.md
+# （用 `/vendor/*` + 反向例外，否则 README 也会被忽略；写成 `/vendor/` 会把说明一起吞掉）
+/vendor/*
+!/vendor/README.md
+

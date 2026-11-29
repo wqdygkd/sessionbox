@@ -8,8 +8,11 @@ export interface EdtRuntimeApi {
   target: ToolClientTarget
   platform: string
   isPackaged: boolean
-  /** 安装包是否内置 tweb 本地站点（打包时由 afterPack 决定） */
-  hasTwebSite: boolean
+  /**
+   * 安装包内置了哪些本地站点（打包时由 afterPack 决定，如 `tweb` / `treease`）。
+   * 工具以 `bundledSite` 声明自己依赖哪个站点，缺标识即视为「本安装包不可用」。
+   */
+  bundledSites: readonly string[]
   openExternal?: (url: string) => void
 }
 
@@ -29,6 +32,7 @@ declare global {
     outlookRegister?: IpcInvokeApi
     pikpakGet?: IpcInvokeApi
     skillManager?: IpcInvokeApi
+    treeaseEditor?: IpcInvokeApi
     workbuddy2apiPanel?: IpcInvokeApi
   }
 }

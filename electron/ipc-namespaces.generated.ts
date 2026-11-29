@@ -8,6 +8,7 @@ import { OFFLINE_PACK_IPC_CHANNELS } from '../tools/offline-pack/backend/ipc/cha
 import { OUTLOOK_REGISTER_IPC_CHANNELS } from '../tools/outlook-register/backend/ipc/channels.ts'
 import { PIKPAK_GET_IPC_CHANNELS } from '../tools/pikpak-get/backend/ipc/channels.ts'
 import { SKILL_MANAGER_IPC_CHANNELS } from '../tools/skill-manager/backend/ipc/channels.ts'
+import { TREEASE_EDITOR_IPC_CHANNELS } from '../tools/treease-editor/backend/ipc/channels.ts'
 import { TWEB_CACHE_IPC_CHANNELS } from '../tools/tweb-cache/backend/ipc/channels.ts'
 import { WB2API_PANEL_IPC_CHANNELS } from '../tools/workbuddy2api-panel/backend/ipc/channels.ts'
 import { WXP_ENHANCER_IPC_CHANNELS } from '../tools/wxp-enhancer/backend/ipc/channels.ts'
@@ -22,6 +23,7 @@ export interface GeneratedIpcNamespace {
 
 export const toolIpcNamespaces: GeneratedIpcNamespace[] = [
   { preloadNamespace: 'interceptor', channels: INTERCEPTOR_IPC_CHANNELS },
+  { preloadNamespace: 'treeaseEditor', channels: TREEASE_EDITOR_IPC_CHANNELS },
   { preloadNamespace: 'wxpEnhancer', channels: WXP_ENHANCER_IPC_CHANNELS },
   { preloadNamespace: 'offlinePack', channels: OFFLINE_PACK_IPC_CHANNELS },
   { preloadNamespace: 'outlookRegister', channels: OUTLOOK_REGISTER_IPC_CHANNELS },

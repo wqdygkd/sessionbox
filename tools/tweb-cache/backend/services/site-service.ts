@@ -32,11 +32,11 @@ function enqueueLifecycle<T>(task: () => Promise<T>): Promise<T> {
   return run
 }
 
-/** 打包态读安装包内置资源（`scripts/after-pack.mjs` 写进 `resources/tweb`）；开发态读仓库里的 `tweb/` */
+/** 打包态读安装包内置资源（`scripts/after-pack.mjs` 写进 `resources/tweb`）；开发态读 `vendor/tweb/` */
 function resolveTwebBaseDir(): string {
   return app.isPackaged
     ? path.join(process.resourcesPath, 'tweb')
-    : path.join(app.getAppPath(), 'tweb')
+    : path.join(app.getAppPath(), 'vendor', 'tweb')
 }
 
 /** tweb 的 dist 只有 chunk，assets / wasm / 字体在 public/ 里 —— 两层都要托管 */

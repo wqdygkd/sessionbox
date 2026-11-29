@@ -44,7 +44,6 @@
     wxp-enhancer/       config.json, data-cache.json  [sensitive]
     tweb-cache/         config.json, media-index.json, messages-index/,
                         archive-alias.json, peer-dirs.json
-    treease-editor/     rules.json（规则从 LocalStorage 上台面）
     workbuddy2api-panel/ manifest.json, app-settings.json, run/{config.json,auths/,data/}
     outlook-register/   accounts.json, draft.json, settings.json          [accounts/draft sensitive]
     skill-manager/      settings.json, registry.json, history.json, projects.json,
@@ -88,7 +87,7 @@
 | interceptor | `config/interceptor/{config,rules}.json`、`certs/` | —（系统 CA 信任在外部） | —（插件已归平台 `cache/app/extension/`） | — |
 | offline-pack | `config/offline-pack/history.json` | — | `cache/offline-pack/downloads/` | 用户另存位置（外部） |
 | tweb-cache | `config/tweb-cache/{config,media-index,archive-alias,peer-dirs}.json`、`messages-index/` | `session/Partitions/tweb-cache/` | `cache/tweb-cache/{objects,tmp,diagnostics}` | `<assets>/tweb-cache/{messages,trash}`，工具内可单独覆盖 |
-| treease-editor | `config/treease-editor/rules.json` | `session/Partitions/treease-editor/` | — | — |
+| treease-editor | —（无配置落盘；站点端口固定） | `session/Partitions/treease-editor/`（编辑器自身设置走 Web 端 IndexedDB） | — | — |
 | workbuddy2api-panel | `config/workbuddy2api-panel/{manifest,app-settings}.json`、`run/` | `session/Partitions/workbuddy2api-panel/` | `cache/workbuddy2api-panel/{downloads,runtime}` | — |
 | outlook-register | `config/outlook-register/{accounts,draft,settings}.json` | `session/Partitions/outlook-register-<id>/` | — | — |
 | wxp-enhancer | `config/wxp-enhancer/{config,data-cache}.json` | 目标微信自己的 profile（外部） | — | — |

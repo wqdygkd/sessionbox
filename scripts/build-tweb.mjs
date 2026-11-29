@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
-const twebDir = path.join(rootDir, 'tweb')
+const twebDir = path.join(rootDir, 'vendor', 'tweb')
 const distDir = path.join(twebDir, 'dist')
 const pkgPath = path.join(twebDir, 'package.json')
 
@@ -196,7 +196,7 @@ function dirSizeBytes(dir) {
 
 function main() {
   if (!existsSync(pkgPath)) {
-    fail(`找不到 ${path.relative(rootDir, pkgPath)}：请先克隆 tweb 到仓库根`)
+    fail(`找不到 ${path.relative(rootDir, pkgPath)}：请先把 tweb 克隆到 vendor/（见 vendor/README.md）`)
   }
 
   const runtime = resolveRuntime()

@@ -265,6 +265,21 @@ function isAppOwnUrl(url: string | undefined): boolean {
   })
 }
 
+// 安装包内置的本地站点清单：产物由 scripts/after-pack.mjs 复制到 `resources/<name>`。
+// 这里只按「文件真的存在」上报（启动参数 --edt-bundled-sites），渲染层据此在安装版隐藏缺站点的工具；
+// 开发态恒为空——开发态工具直接读仓库 vendor/ 下的构建产物，与安装包无关。
+const BUNDLED_SITES: ReadonlyArray<{ key: string, probe: readonly string[] }> = [
+  { key: 'tweb', probe: ['tweb', 'dist', 'index.html'] },
+  { key: 'treease', probe: ['treease', 'index.html'] },
+]
+
+function resolveBundledSiteKeys(): string[] {
+  if (!app.isPackaged) return []
+  return BUNDLED_SITES
+    .filter(site => existsSync(path.join(process.resourcesPath, ...site.probe)))
+    .map(site => site.key)
+}
+
 // ── 权限策略 ──
 // 默认拒绝，按会话白名单放行。主会话（应用自身页面）只需要剪贴板写与全屏（复制按钮 / 全屏 API）；
 // webview 分区（treease / tweb 浏览真实站点）按浏览器语义放行常见浏览权限。
@@ -440,9 +455,7 @@ async function createWindow(): Promise<void> {
       // 沙箱 preload 读不到 app.isPackaged，用启动参数把打包形态传给渲染层
       additionalArguments: [
         app.isPackaged ? '--edt-packaged' : '--edt-development',
-        ...(app.isPackaged && existsSync(path.join(process.resourcesPath, 'tweb', 'dist', 'index.html'))
-          ? ['--edt-tweb-site']
-          : []),
+        `--edt-bundled-sites=${resolveBundledSiteKeys().join(',')}`,
       ],
     },
   })

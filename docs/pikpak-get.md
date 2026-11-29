@@ -2,7 +2,7 @@
 
 > 把 PikpakGet 的「转存 → 下载 → hash 校验 → 清理云端」能力做成可视化工具。
 > **引擎已从 Python 重写为纯 TS**（`tools/pikpak-get/backend/engine/`）：本机模式在 app 内直接调用，NAS 模式把同一套 TS 引擎包成 Node HTTP 服务跑 Docker。
-> 对照参照实现：`PikpakGet/`（Python，只读参照，**不修改其任何文件**）。
+> 对照参照实现：`vendor/PikpakGet/`（Python，只读参照，**不修改其任何文件**）。
 
 ## 1. 边界与总体架构
 
@@ -10,13 +10,13 @@
 - 控制面（app）：`tools/pikpak-get/`，Electron 主进程是引擎的 HTTP 客户端，渲染层只经 IPC 操作。
 - **渲染层永不直连引擎**：引擎 token 只在主进程；NAS token 走 safeStorage 密封，本机 token 由 app 生成并注入本机引擎进程。
 - 连接设置支持「本机 / NAS」二选一：本机模式在 app 内直接调用 TS 引擎（无子进程 / 无 Python / 无依赖安装）；NAS 模式填地址 + token。
-- app 内不提供命令行下载；`PikpakGet/` 原目录保留为独立 CLI + 移植参照 + headless 兜底，数据与引擎互不共享。
+- app 内不提供命令行下载；`vendor/PikpakGet/` 原目录保留为独立 CLI + 移植参照 + headless 兜底，数据与引擎互不共享。
 - `supportedTargets: ['win', 'mac']`（依赖主进程；web 预览无 IPC）。
 
 ```text
 ┌────────────────────────┐   HTTP/JSON + 1s 轮询进度   ┌─────────────────────────────┐
 │  everydaytool（PC 控制面）│ ───────────────────────────► │  NAS：Docker 里的引擎          │
-│  账号 / 链接 / 勾选 / 进度 │  http://<nas>:<port> (token) │  · 复用 pikpakget/（Python）   │
+│  账号 / 链接 / 勾选 / 进度 │  http://<nas>:<port> (token) │  · 同一套 TS 引擎             │
 └────────────────────────┘                             │  · 薄控制层（新写）             │
                                                        │  · 直写 NAS 本地卷 /downloads  │
                                                        └─────────────────────────────┘

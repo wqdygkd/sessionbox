@@ -10,6 +10,7 @@ const tool = defineTool({
   keywords: ['telegram', 'tweb', 'webk', '缓存', '归档', '影库', '离线播放', '下载'],
   supportedTargets: ['web', 'win', 'mac'],
   requiresBundledSite: true,
+  bundledSite: 'tweb',
   createdAt: '2026-10-30',
   route: {
     path: 'tweb-cache',

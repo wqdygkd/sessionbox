@@ -146,10 +146,11 @@ export default defineTool({
 
 - 路由由 `renderer/config/tools.ts` 的注册表自动汇总，无需手工登记路由。
 - **工具清单由 `packaging.config.json` 决定，注册表是生成物**：`pnpm tools:sync` 按配置里的 `include` / `order` 生成三份文件——`renderer/config/tools.generated.ts`（首页 / 左轨 / 路由）、`electron/tool-registry.generated.ts`（主进程后端）、`electron/ipc-namespaces.generated.ts`（preload 命名空间）。**不要手改这三份**；加 / 删工具改配置再 sync，`pnpm tools:check` 会拦下「改了配置没 sync」和「目录与注册表漂移」两种错配。`order` 必须显式维护：首页在 `createdAt` 相同时按注册表顺序稳定排序。
-- **打包是构建期决定，不是运行时隐藏**：`packaging.config.json` 的 `include`（`"*"` = 全部，或工具 id 数组，或 `profiles.<名字>` + `pnpm tools:sync --profile <名字>` / `node scripts/build-electron.mjs --profile <名字>`）会同时裁掉渲染层 chunk、`dist-electron/tools/<id>`、preload 命名空间。运行时的 `filterToolsForCurrentTarget()` 只负责「这台机器上哪些可用」（平台 / `devOnly` / tweb 站点是否存在），不负责「包里有谁」。
+- **打包是构建期决定，不是运行时隐藏**：`packaging.config.json` 的 `include`（`"*"` = 全部，或工具 id 数组，或 `profiles.<名字>` + `pnpm tools:sync --profile <名字>` / `node scripts/build-electron.mjs --profile <名字>`）会同时裁掉渲染层 chunk、`dist-electron/tools/<id>`、preload 命名空间。运行时的 `filterToolsForCurrentTarget()` 只负责「这台机器上哪些可用」（平台 / `devOnly` / 安装包是否内置了它声明的 `bundledSite`），不负责「包里有谁」。
 - `meta.toolId` 必填：标题栏上下文与活动组件解析依赖它。
 - 发布矩阵只含 Windows / macOS；除身份证号生成器（无 IPC 依赖）外不要声明 `web`，Linux 也不在当前发布范围。
-- 依赖本机独有产物、装包时可能不存在的工具：能随包内置的在 `scripts/after-pack.mjs` 复制并在定义里标 `requiresBundledSite: true`（如 `tweb-cache` 的 `tweb/dist|public`）；确实无法分发的才标 `devOnly: true`，安装版自动隐藏。
+- 依赖本机独有产物、装包时可能不存在的工具：能随包内置的在 `scripts/after-pack.mjs` 复制并在定义里标 `requiresBundledSite: true`（如 `tweb-cache` 的 `vendor/tweb/dist|public`）；确实无法分发的才标 `devOnly: true`，安装版自动隐藏。
+- **第三方项目一律放 `vendor/<上游目录名>/`**（`tweb` / `PikpakGet` / `OutlookRegister`），本地克隆、整体被 `.gitignore` 忽略（只保留 `vendor/README.md`），来源与固定 commit 记在那份 README 里。**不是 submodule**：CI 上这些目录可以完全缺失，引用方必须能在缺失时降级。第三方代码**不得进** `tools/` / `shared/` / `backend/` / `renderer/`——需要能力就移植进 `tools/<id>/backend/` 并在文件头注明来源，移植后 `vendor/` 只是参照与构建输入，不是运行时依赖。
 - 工具内多视图（页签 / 分类）用 `subRoutes` + 路由驱动状态，不要用纯本地 ref（详见「布局、左轨与标题栏」）。
 - **UI 一律先读 [DESIGN.md](./DESIGN.md)**：新页面优先复用 §5 的组件与 §6 的工具类，不要在业务文件里重写卡片 / 分组 / 表格 / 提示的通用样式。
 
@@ -232,7 +233,7 @@ export default defineTool({
 | ---------- | ------ |
 | **wxp-enhancer 模块记忆（目标应用逆向 / 注入脚本约束 / 验证手法）** | `docs/wxp-enhancer.md` |
 | **offline-pack 模块记忆（下载任务 store / Docker 镜像改写 / 历史抽屉与数据落点）** | `docs/offline-pack.md` |
-| **treease-editor 当前占位状态** | `docs/treease-editor.md` |
+| **treease-editor 模块记忆（内嵌官方构建产物 / 回环托管与端口钉 origin / 构建与门控）** | `docs/treease-editor.md` |
 | **workbuddy2api-panel 模块记忆（托管上游二进制 / 探活 / 更新回滚）** | `docs/workbuddy2api-panel.md` |
 | **tweb-cache 模块记忆（tweb 页面侧归档客户端 / 触点重放 / SW 与 PeerId 坑；安装包内置 tweb 站点，未内置时安装版隐藏）** | `docs/tweb-cache.md` |
 | **outlook-register 模块记忆（注册资料生成 / 每账号独立会话 / 收件箱）** | `docs/outlook-register.md` |

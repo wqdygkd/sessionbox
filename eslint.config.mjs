@@ -23,8 +23,8 @@ export default antfu(
       'components.d.ts',
       'browser-extension/.output',
       'browser-extension/.wxt',
-      // 子模块各自维护构建产物：tweb 使用 oxlint。
-      'tweb',
+      // 第三方源码各自维护构建产物：vendor/tweb 用 oxlint，不归本仓库 lint。
+      'vendor',
       'deploy/pikpak-get-nas/service.mjs',
     ],
   },

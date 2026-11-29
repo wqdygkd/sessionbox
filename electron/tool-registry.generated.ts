@@ -7,9 +7,10 @@ import { offlinePackBackend } from '../tools/offline-pack/backend/index.ts'
 import { outlookRegisterBackend } from '../tools/outlook-register/backend/index.ts'
 import { pikpakGetBackend } from '../tools/pikpak-get/backend/index.ts'
 import { skillManagerBackend } from '../tools/skill-manager/backend/index.ts'
+import { treeaseEditorBackend } from '../tools/treease-editor/backend/index.ts'
 import { twebCacheBackend } from '../tools/tweb-cache/backend/index.ts'
 import { workbuddy2apiPanelBackend } from '../tools/workbuddy2api-panel/backend/index.ts'
 import { wxpEnhancerBackend } from '../tools/wxp-enhancer/backend/index.ts'
 import { yunshuUninstallBackend } from '../tools/yunshu-uninstall/backend/index.ts'
 
-export const toolBackends = [interceptorBackend, wxpEnhancerBackend, offlinePackBackend, outlookRegisterBackend, pikpakGetBackend, skillManagerBackend, twebCacheBackend, workbuddy2apiPanelBackend, yunshuUninstallBackend] as const
+export const toolBackends = [interceptorBackend, treeaseEditorBackend, wxpEnhancerBackend, offlinePackBackend, outlookRegisterBackend, pikpakGetBackend, skillManagerBackend, twebCacheBackend, workbuddy2apiPanelBackend, yunshuUninstallBackend] as const

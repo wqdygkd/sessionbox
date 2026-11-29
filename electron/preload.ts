@@ -10,12 +10,22 @@ const _runtimeProcess = (globalThis as unknown as { process?: { platform?: strin
 const _platform = _runtimeProcess?.platform ?? 'win32'
 const _argv = _runtimeProcess?.argv ?? []
 const _isPackaged = _argv.includes('--edt-packaged')
-const _hasTwebSite = !_isPackaged || _argv.includes('--edt-tweb-site')
+// 内置站点清单由主进程按「安装包里确实存在该站点产物」拼成：开发态恒为空数组，
+// 因为开发态的站点直接读仓库里的 vendor 构建产物。
+const _bundledSites = (() => {
+  const raw = _argv.find(argument => argument.startsWith('--edt-bundled-sites='))
+  if (!raw) return [] as string[]
+  return raw
+    .slice('--edt-bundled-sites='.length)
+    .split(',')
+    .map(token => token.trim())
+    .filter(Boolean)
+})()
 const EDT_RUNTIME = {
   target: _platform === 'darwin' ? 'mac' : _platform === 'linux' ? 'linux' : 'win',
   platform: _platform,
   isPackaged: _isPackaged,
-  hasTwebSite: _hasTwebSite,
+  bundledSites: _bundledSites,
   // 外部打开：window.open 已被主进程 deny，外跳统一由主进程校验协议后交给系统浏览器
   openExternal: (url: string) => {
     ipcRenderer.send(EDT_APP_IPC_CHANNELS.OPEN_EXTERNAL, url)

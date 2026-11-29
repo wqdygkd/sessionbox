@@ -32,7 +32,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `backend/services/site-service.ts` | 起独立回环站点；固定端口 / origin；`tweb/dist` 缺失只影响本工具 |
+| `backend/services/site-service.ts` | 起独立回环站点；固定端口 / origin；`vendor/tweb/dist` 缺失只影响本工具 |
 | `backend/archive/**` | 站点托管、消息级缓存、影库、回收站与媒体解析（归档默认 `<assets>/tweb-cache/`，可单独自定义） |
 | `backend/ipc/{channels,handlers}.ts` | `twebCache` 独立 IPC；只做参数校验并转调本工具归档引擎 |
 | `renderer/stores/twebCacheStore.ts` | 站点 / 影库 / 回收站状态；订阅 `EVENT_LIBRARY`，已有条目就地更新，新条目 400ms 防抖重扫 |
@@ -155,17 +155,17 @@ username 只用于浏览时辨认，**真实身份永远是 peer id**：
 | `src/scss/style.scss` + `partials/_edtCache.scss` | `@use "partials/edtCache";`（badge 样式，逻辑属性保 RTL） |
 
 升级 tweb 后：按上表重放源码触点（都是局部 import + 单点调用，冲突面较小）；
-跑 `pnpm tweb:build` 后用 `git -C tweb diff` 核对触点仍在。
+跑 `pnpm tweb:build` 后用 `git -C vendor/tweb diff` 核对触点仍在。
 
 ## 4. 构建与托管
 
 - **构建**：`pnpm tweb:build`（`scripts/build-tweb.mjs`）。engines `^22.18 || >=24.11`——脚本自动在
   fnm 目录里找可用 Node，用 Node 自带的 `corepack.js` 起 pnpm 11.16（`packageManager`
   钉死，系统 pnpm 10 会被拒）。`--check` 只查状态与 dist 是否落后于 src 的 mtime。
-- **托管**：`tools/tweb-cache/backend/services/site-service.ts` 起引擎站点（`rootDir=tweb/dist`，
-  `extraRootDir=tweb/public`——tweb 的 dist 不含字体/wasm/assets，两个静态根都要挂）。端口落盘在
+- **托管**：`tools/tweb-cache/backend/services/site-service.ts` 起引擎站点（`rootDir=vendor/tweb/dist`，
+  `extraRootDir=vendor/tweb/public`——tweb 的 dist 不含字体/wasm/assets，两个静态根都要挂）。端口落盘在
   `<config>/tweb-cache/config.json`，origin 变化会清空 tweb 登录态，所以端口一旦分配就固定。
-- **安装包内置**：`scripts/after-pack.mjs` 把本机 `tweb/dist|public`（跳过 `*.map`）复制到
+- **安装包内置**：`scripts/after-pack.mjs` 把本机 `vendor/tweb/dist|public`（跳过 `*.map`）复制到
   `<app>/resources/tweb`；打包态 `site-service` 从 `process.resourcesPath/tweb` 取站点。
   没有内置站点的构建靠工具定义上的 `requiresBundledSite` 在安装版隐藏 `tweb-cache`。
 - **懒启动**：站点不随 app 启动拉起。页签挂载时 store 经 `SITE_ACQUIRE` 触发 `ensureTwebCacheSiteStarted()`

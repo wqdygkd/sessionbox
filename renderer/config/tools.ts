@@ -22,10 +22,13 @@ function getCurrentToolClientTarget(): ToolClientTarget {
 function filterToolsForCurrentTarget(tools: ToolDefinition[]): ToolDefinition[] {
   const target = getCurrentToolClientTarget()
   const isPackaged = window.edtRuntime?.isPackaged === true
-  const bundledSiteMissing = isPackaged && window.edtRuntime?.hasTwebSite !== true
+  const bundledSites = window.edtRuntime?.bundledSites ?? []
+  // 只有「声明了内置站点 + 本安装包没带上它」才隐藏；开发态 bundledSites 为空但 isPackaged 为 false
+  const missingBundledSite = (tool: ToolDefinition): boolean =>
+    isPackaged && tool.requiresBundledSite === true && !bundledSites.includes(tool.bundledSite ?? '')
   return tools.filter(tool => !tool.disabled
     && !(tool.devOnly && isPackaged)
-    && !(tool.requiresBundledSite && bundledSiteMissing)
+    && !missingBundledSite(tool)
     && tool.supportedTargets.includes(target))
 }
 
