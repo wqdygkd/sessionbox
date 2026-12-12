@@ -17,6 +17,10 @@ Thumbs.db
 !.env.example
 .tmp-*
 .tmp
+# 诊断脚本 / UI 评审产物（impeccable 技能工作目录）
+.impeccable/
+# 个人待办清单
+TODO.md
 # WXT 生成物 / 令牌（由主进程写入扩展 load 目录）
 .wxt/
 browser-extension/.output/
