@@ -4,12 +4,15 @@ import type {
   ApplyPlanRequest,
   ApplyPlanResult,
   CheckUpdatesRequest,
+  CuratedAddRequest,
+  CuratedFile,
   DeleteSkillResult,
+  DiscoverView as DiscoverViewData,
   FavoriteCategoryRequest,
   FavoritesView,
   FavoriteToggleRequest,
   FavoriteUpdateRequest,
-  InstalledSkill,
+  FolderRecord,
   InstallResult,
   InstallSkillsRequest,
   Inventory,
@@ -18,15 +21,16 @@ import type {
   PresetSaveRequest,
   PresetsExportResult,
   PresetsFile,
+  ProgressEvent,
   ProjectRecord,
   ReadSkillResult,
   RemovedSkillsResult,
   RepoCatalog,
+  SelectionApplyRequest,
+  SelectionPlanRequest,
   SetEnabledRequest,
   SetEnabledResult,
-  SkillManagerOverview,
   SkillManagerSettings,
-  SkillState,
   SourceCatalog,
   TokenState,
   TrashClearResult,
@@ -39,31 +43,24 @@ import type {
 import { createIpcHelpers } from '@renderer/shared/ipc/createIpcHelpers'
 import { SKILL_MANAGER_CHANNELS } from '../shared/skill-manager'
 
-const { getApi, invoke } = createIpcHelpers('skillManager', '技能管理')
-
-/** 网页预览（无 preload 注入）时返回 null；调用方走只读降级分支。 */
-export function getSkillManagerApi() {
-  try {
-    return getApi()
-  } catch {
-    return null
-  }
-}
+const { invoke, on } = createIpcHelpers('skillManager', '技能管理')
 
 export function scanSkillManager(scopeId?: string): Promise<Inventory> {
   return invoke<Inventory>(SKILL_MANAGER_CHANNELS.SCAN, scopeId)
 }
 
-export function getSkillManagerOverview(): Promise<SkillManagerOverview> {
-  return invoke<SkillManagerOverview>(SKILL_MANAGER_CHANNELS.GET_OVERVIEW)
-}
-
-export function listSkillManagerSkills(filter: {
-  scopeId?: string
-  groupKey?: string
-  state?: SkillState
-} = {}): Promise<InstalledSkill[]> {
-  return invoke<InstalledSkill[]>(SKILL_MANAGER_CHANNELS.LIST_SKILLS, filter)
+/**
+ * 订阅长任务进度。返回退订函数——组件必须在 onUnmounted 里调用，
+ * 否则关掉工具页后监听会挂在 preload 上（ToolPane 会把工具常驻挂载）。
+ */
+export function onSkillManagerProgress(handler: (event: ProgressEvent) => void): () => void {
+  try {
+    return on<ProgressEvent>(SKILL_MANAGER_CHANNELS.EVENT_PROGRESS, handler)
+  }
+  catch {
+    // 网页预览没有 preload：退化成空订阅，不阻塞页面
+    return () => {}
+  }
 }
 
 export function readSkillFile(scopeId: string, name: string): Promise<ReadSkillResult> {
@@ -76,6 +73,16 @@ export function resolveSkillSource(input: string, ref?: string): Promise<SourceC
 
 export function getRepoCatalog(scopeId: string, groupKey: string): Promise<RepoCatalog> {
   return invoke<RepoCatalog>(SKILL_MANAGER_CHANNELS.REPO_CATALOG, { scopeId, groupKey })
+}
+
+/** 改选预览：勾选集合 = 期望成员关系（新勾的安装、取消勾的卸载），返回合并计划 */
+export function previewSkillSelection(request: SelectionPlanRequest): Promise<UpdatePlan> {
+  return invoke<UpdatePlan>(SKILL_MANAGER_CHANNELS.PREVIEW_SELECTION, request)
+}
+
+/** 应用改选：执行 previewSkillSelection 产出的计划 */
+export function applySkillSelection(request: SelectionApplyRequest): Promise<ApplyPlanResult> {
+  return invoke<ApplyPlanResult>(SKILL_MANAGER_CHANNELS.APPLY_SELECTION, request)
 }
 export function installSkillManagerSkills(request: InstallSkillsRequest): Promise<InstallResult> {
   return invoke<InstallResult>(SKILL_MANAGER_CHANNELS.INSTALL_SKILLS, request)
@@ -95,6 +102,27 @@ export function removeSkillManagerProject(id: string): Promise<void> {
 
 export function rescanSkillManagerProject(id: string): Promise<ProjectRecord> {
   return invoke<ProjectRecord>(SKILL_MANAGER_CHANNELS.PROJECTS_RESCAN, { id })
+}
+
+/** 系统目录选择器；用户取消返回 null（手输路径仍可兜底） */
+export function pickSkillManagerProjectDir(): Promise<string | null> {
+  return invoke<string | null>(SKILL_MANAGER_CHANNELS.PROJECTS_PICK)
+}
+
+export function listSkillManagerFolders(): Promise<FolderRecord[]> {
+  return invoke<FolderRecord[]>(SKILL_MANAGER_CHANNELS.FOLDERS_LIST)
+}
+
+export function addSkillManagerFolder(path: string): Promise<FolderRecord> {
+  return invoke<FolderRecord>(SKILL_MANAGER_CHANNELS.FOLDERS_ADD, { path })
+}
+
+export function removeSkillManagerFolder(id: string): Promise<void> {
+  return invoke<void>(SKILL_MANAGER_CHANNELS.FOLDERS_REMOVE, { id })
+}
+
+export function pickSkillManagerFolderDir(): Promise<string | null> {
+  return invoke<string | null>(SKILL_MANAGER_CHANNELS.FOLDERS_PICK)
 }
 
 export function checkSkillManagerUpdates(request: CheckUpdatesRequest): Promise<UpdatePlan> {
@@ -211,4 +239,31 @@ export function adoptSkillManagerSkill(request: AdoptRequest): Promise<AdoptResu
 
 export function deleteSkillManagerSkill(scopeId: string, name: string): Promise<DeleteSkillResult> {
   return invoke<DeleteSkillResult>(SKILL_MANAGER_CHANNELS.DELETE_SKILL, { scopeId, name })
+}
+
+/** 卸载已托管技能：进回收站、删锁条目、写墓碑，可撤销 */
+export function uninstallSkillManagerSkill(scopeId: string, name: string): Promise<ApplyPlanResult> {
+  return invoke<ApplyPlanResult>(SKILL_MANAGER_CHANNELS.UNINSTALL_SKILL, { scopeId, name })
+}
+
+/** 发现：9 个榜单（综合/安装量/趋势/热度/活跃/官方/新星/仓库/发布者），数据取自 linkly.ai */
+export function listSkillManagerDiscover(): Promise<DiscoverViewData> {
+  return invoke<DiscoverViewData>(SKILL_MANAGER_CHANNELS.DISCOVER_LIST)
+}
+
+export function refreshSkillManagerDiscover(): Promise<DiscoverViewData> {
+  return invoke<DiscoverViewData>(SKILL_MANAGER_CHANNELS.DISCOVER_REFRESH)
+}
+
+/** 精选：本地维护的推荐清单（独立于收藏） */
+export function listSkillManagerCurated(): Promise<CuratedFile> {
+  return invoke<CuratedFile>(SKILL_MANAGER_CHANNELS.CURATED_LIST)
+}
+
+export function addSkillManagerCurated(request: CuratedAddRequest): Promise<CuratedFile> {
+  return invoke<CuratedFile>(SKILL_MANAGER_CHANNELS.CURATED_ADD, request)
+}
+
+export function removeSkillManagerCurated(key: string): Promise<CuratedFile> {
+  return invoke<CuratedFile>(SKILL_MANAGER_CHANNELS.CURATED_REMOVE, { key })
 }

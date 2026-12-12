@@ -12,7 +12,7 @@ export interface ShellConnectionState {
   lastMessageAt: number
 }
 
-export type FeatureBackgroundContext = {
+export interface FeatureBackgroundContext {
   getState: () => ShellConnectionState
   send: (module: ExtensionModuleId | string, type: string, payload?: unknown, requestId?: string) => boolean
   onEnvelope: (
@@ -37,12 +37,12 @@ export type FeatureBackgroundContext = {
   notifyPopup: () => void
 }
 
-export type FeaturePopupTab = {
+export interface FeaturePopupTab {
   id: string
   label: string
 }
 
-export type FeatureDefinition = {
+export interface FeatureDefinition {
   id: ExtensionModuleId
   label: string
   /** background 侧注册；仅在 hello-ok.modules 包含本 id 时启用 */

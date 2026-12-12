@@ -1,7 +1,7 @@
 import type { AdoptRequest, AdoptResult } from '../../shared/skill-manager.ts'
+import { scanInventory } from '../core/scan/scanner.ts'
 import { adoptSkillCore } from './adopt-core.ts'
-import { getDefaultHistoryPath, getDefaultLockBackupRoot, getDefaultRegistryPath } from './installer.ts'
-import { scanInventory } from './scanner.ts'
+import { getDefaultHistoryPath, getDefaultLibraryRoot, getDefaultLockBackupRoot, getDefaultRegistryPath } from './installer.ts'
 
 export async function adoptSkill(request: AdoptRequest): Promise<AdoptResult> {
   const inventory = await scanInventory()
@@ -11,5 +11,6 @@ export async function adoptSkill(request: AdoptRequest): Promise<AdoptResult> {
     registryPath: getDefaultRegistryPath(),
     historyPath: getDefaultHistoryPath(),
     backupRoot: getDefaultLockBackupRoot(),
+    libraryRoot: getDefaultLibraryRoot(),
   })
 }

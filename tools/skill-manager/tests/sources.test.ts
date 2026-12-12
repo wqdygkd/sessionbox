@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { resolveLocalCatalog } from '../backend/sources/local.ts'
-import { parseSourceInput } from '../backend/sources/parse.ts'
+import { resolveLocalCatalog } from '../backend/infra/sources/local.ts'
+import { parseSourceInput } from '../backend/infra/sources/parse.ts'
 
 test('来源解析：GitHub 简写、@skill、#ref', () => {
   const parsed = parseSourceInput('mattpocock/skills@grilling#v1')

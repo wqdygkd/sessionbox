@@ -8,7 +8,7 @@ import {
 } from './state.ts'
 import { scriptSupported } from './user-scripts.ts'
 
-type RuntimeMessage = {
+interface RuntimeMessage {
   type?: string
   enabled?: boolean
   url?: string
@@ -112,9 +112,9 @@ export function registerPopupApi(ctx: FeatureBackgroundContext): () => void {
         if (reply === undefined || reply === null) {
           await ctx.forceReconnect(1500)
           reply = await ctx.requestFromEdt('interceptor', 'site-info', { url }, 1500) as
-            | { targets?: unknown[], related?: unknown[], rules?: unknown[] }
-            | null
-            | undefined
+          | { targets?: unknown[], related?: unknown[], rules?: unknown[] }
+          | null
+          | undefined
         }
         if (reply === undefined || reply === null) {
           sendResponse({

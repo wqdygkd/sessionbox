@@ -9,12 +9,12 @@ import type {
 } from '../../shared/skill-manager.ts'
 import { randomBytes } from 'node:crypto'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { readGlobalLock, writeGlobalLock } from '../locks/global-lock.ts'
-import { readProjectLock, writeProjectLock } from '../locks/project-lock.ts'
-import { createTrashSession, moveToTrash } from './executor.ts'
+import { readGlobalLock, writeGlobalLock } from '../core/locks/global-lock.ts'
+import { readProjectLock, writeProjectLock } from '../core/locks/project-lock.ts'
+import { createTrashSession, moveToTrash } from '../infra/executor.ts'
+import { readSkillManagerRegistry, writeSkillManagerRegistry } from '../infra/registry.ts'
 import { installSkillsCore } from './installer-core.ts'
 import { installSkillsToProject } from './project-installer.ts'
-import { readSkillManagerRegistry, writeSkillManagerRegistry } from './registry.ts'
 
 export interface PresetApplyPaths {
   kind: 'global' | 'project' | 'custom'

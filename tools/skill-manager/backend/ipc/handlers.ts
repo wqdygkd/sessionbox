@@ -1,21 +1,31 @@
-import type { AdoptRequest, ApplyPlanRequest, CheckUpdatesRequest, FavoriteCategoryRequest, FavoriteToggleRequest, FavoriteUpdateRequest, InstallSkillsRequest, Inventory, PresetApplyRequest, PresetItem, PresetSaveRequest, PresetTarget, SetEnabledRequest, SkillManagerSettings, SkillOrigin, SkillState, UndoPlanRequest } from '../../shared/skill-manager.ts'
-import { ipcMain } from 'electron'
+import type { WebContents } from 'electron'
+import type { AdoptRequest, ApplyPlanRequest, CheckUpdatesRequest, CuratedAddRequest, FavoriteCategoryRequest, FavoriteToggleRequest, FavoriteUpdateRequest, InstallSkillsRequest, Inventory, PresetApplyRequest, PresetItem, PresetSaveRequest, PresetTarget, ProgressHooks, SelectionPlanRequest, SetEnabledRequest, SkillManagerSettings, SkillOrigin, UndoPlanRequest } from '../../shared/skill-manager.ts'
+import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { safeHandle } from '../../../../backend/utils/ipc-safety.ts'
+import { logger } from '../../../../backend/utils/logger.ts'
+import { configurePlanStore } from '../core/plan/store.ts'
+import { configureFolderRegistryProvider, configureProjectRegistryProvider, readSkill } from '../core/scan/scanner.ts'
+import { configureRepoCache, pruneRepoCache } from '../infra/git-cache.ts'
+import { clearCatalogCache, configureInventoryProvider, configureSourceAuthProvider, getRepoCatalog, resolveSource } from '../infra/sources/catalog.ts'
+import { withWriteLease } from '../infra/write-queue.ts'
 import { adoptSkill } from '../services/adopt.ts'
 import { deleteSkillManagerToken, getSkillManagerToken, listSkillManagerTokens, saveSkillManagerToken } from '../services/credentials.ts'
+import { addCurated, listCurated, removeCurated } from '../services/curated.ts'
 import { deleteSkill } from '../services/delete-skill.ts'
 import { invalidateInventoryCache, scanInventoryWithDisabled, setSkillEnabled } from '../services/disabled-service.ts'
+import { listDiscover } from '../services/discover.ts'
 import { deleteFavoriteCategory, getFavorites, saveFavoriteCategory, toggleFavorite, updateFavoriteItem } from '../services/favorites-service.ts'
-import { getDefaultProjectRegistryPath, getDefaultSkillManagerSettingsPath, getDefaultTrashRoot, installSkills } from '../services/installer.ts'
-import { applyUpdatePlan, checkUpdates, undoLastPlan } from '../services/planner.ts'
+import { addFolder, readFolderRegistry, removeFolder } from '../services/folders.ts'
+import { getDefaultFolderRegistryPath, getDefaultLibraryRoot, getDefaultPlansRoot, getDefaultProjectRegistryPath, getDefaultRepoCacheRoot, getDefaultSkillManagerSettingsPath, getDefaultTrashRoot, getDefaultWriteLockPath, installSkills } from '../services/installer.ts'
+import { applyUpdatePlan, checkUpdates, previewSelection, undoLastPlan, uninstallSkill } from '../services/planner.ts'
 import { applyPreset, deletePresetEntry, exportPresetFile, getPresets, importPresetFile, savePresetEntry } from '../services/presets-service.ts'
 import { readProjectRegistry, registerProject, rescanProject, unregisterProject } from '../services/projects.ts'
 import { forgetRemovedSkill, listRemovedSkills, reinstallRemovedSkill } from '../services/removed-service.ts'
-import { configureProjectRegistryProvider, readSkill, toOverview } from '../services/scanner.ts'
 import { normalizeSkillManagerSettings, readSkillManagerSettings, writeSkillManagerSettings } from '../services/settings.ts'
+import { seedLibraryFromInventory } from '../services/skill-library.ts'
 import { clearTrash, deleteTrashItem, listTrash, restoreTrashItem } from '../services/trash.ts'
-import { configureSourceAuthProvider, getRepoCatalog, resolveSource } from '../sources/catalog.ts'
 import { SKILL_MANAGER_IPC_CHANNELS } from './channels.ts'
+import { createProgressReporter } from './events.ts'
 
 let handlersRegistered = false
 
@@ -68,6 +78,21 @@ function parseInstallPayload(value: unknown): InstallSkillsRequest {
     return name.trim()
   })
   return { input, ref, names, scopeId: scopeId ?? (projectPath ? undefined : 'global'), projectPath }
+}
+
+function parseSelectionPayload(value: unknown): SelectionPlanRequest {
+  if (typeof value !== 'object' || value === null) throw new Error('改选参数非法')
+  const payload = value as Record<string, unknown>
+  const scopeId = optionalScopeId(payload.scopeId)
+  const groupKey = optionalString(payload.groupKey, '仓库组')
+  if (!scopeId || !groupKey) throw new Error('改选缺少 scopeId 或 groupKey')
+  if (!Array.isArray(payload.selectedNames)) throw new Error('改选缺少 selectedNames')
+  if (payload.selectedNames.length > 500) throw new Error('一次最多改选 500 个技能')
+  const selectedNames = payload.selectedNames.map((name) => {
+    if (typeof name !== 'string' || !name.trim() || name.length > 80) throw new Error('技能名称非法')
+    return name.trim()
+  })
+  return { scopeId, groupKey, selectedNames }
 }
 
 function parseCheckUpdatesPayload(value: unknown): CheckUpdatesRequest {
@@ -127,17 +152,6 @@ function parseSkillPayload(value: unknown): { scopeId: string, name: string } {
   const name = optionalString(payload.name, '技能名称')
   if (!scopeId || !name) throw new Error('技能参数缺少 scopeId 或 name')
   return { scopeId, name }
-}
-
-function parseListFilter(value: unknown): { scopeId?: string, groupKey?: string, state?: SkillState } {
-  if (value === undefined || value === null) return {}
-  if (typeof value !== 'object') throw new Error('筛选参数非法')
-  const payload = value as Record<string, unknown>
-  return {
-    scopeId: optionalScopeId(payload.scopeId),
-    groupKey: optionalString(payload.groupKey, '仓库组'),
-    state: optionalString(payload.state, '状态') as SkillState | undefined,
-  }
 }
 
 function parseSetEnabledPayload(value: unknown): SetEnabledRequest {
@@ -280,9 +294,45 @@ function parsePresetApply(value: unknown): PresetApplyRequest {
   }
 }
 
-/** 写操作完成后丢弃库存缓存，避免紧随其后的刷新读回旧快照 */
-function invalidating<T>(task: () => Promise<T>): Promise<T> {
-  return task().finally(() => invalidateInventoryCache())
+/**
+ * 写通道的统一出口：
+ * 1. 先拿写租约（进程内串行 + 跨进程 `.write.lock`），写操作不互相踩；
+ * 2. 无论成功失败都丢弃库存缓存——缓存放这里而不是各个 handler 里，新增写通道不会漏；
+ * 3. 顺手给技能底座补种：外部工具（`npx skills` / 手工）装进来的技能，底座里没有内容来源，
+ *    下一次更新会没得复制。补种只补缺失、不覆盖已有底座（底座才是来源）。
+ * 读通道不走这里（读不该被写阻塞，缓存的陈旧窗口由这里兜住）。
+ */
+function invalidating<T>(task: () => Promise<T>, label = '技能管理写操作'): Promise<T> {
+  return withWriteLease(label, async () => {
+    try {
+      return await task()
+    }
+    finally {
+      invalidateInventoryCache()
+      clearCatalogCache()
+      // 底座补种放后台：它要扫库存、逐个算 hash、复制目录，
+      // 同步等它会让「删除 / 安装」的 IPC 迟迟不返回，表现为 toast 与列表刷新慢半拍。
+      void seedLibrarySafe()
+    }
+  }, { lockPath: getDefaultWriteLockPath() })
+}
+
+/** 给底座补种；失败只记日志——补种是兜底，不能反过来弄坏主事务。 */
+async function seedLibrarySafe(): Promise<void> {
+  try {
+    const inventory = await scanInventoryWithDisabled()
+    const result = await seedLibraryFromInventory(inventory, getDefaultLibraryRoot())
+    if (result.warnings.length > 0) logger.warn('Skill library seed warnings', { warnings: result.warnings })
+  }
+  catch (error) {
+    logger.warn('Failed to seed skill library', { error: (error as Error).message })
+  }
+}
+
+/** 长任务进度：把 core 的进度回调接到发起请求的那个窗口 */
+function progressHooksFor(event: { sender: WebContents }, label: string): ProgressHooks {
+  const operationId = `${label}_${Date.now().toString(36)}`
+  return { progress: createProgressReporter(event.sender, operationId) }
 }
 
 export function registerSkillManagerHandlers(): void {
@@ -290,16 +340,25 @@ export function registerSkillManagerHandlers(): void {
   handlersRegistered = true
 
   configureProjectRegistryProvider(() => readProjectRegistry(getDefaultProjectRegistryPath()).projects)
+  configureFolderRegistryProvider(() => readFolderRegistry(getDefaultFolderRegistryPath()).folders)
+  // 仓库面板与主表共用同一份库存（含禁用区），否则面板会把「已禁用」显示成「未安装」
+  configureInventoryProvider(() => scanInventoryWithDisabled())
+  // 计划落盘到 cache 层：检查更新后重启应用，仍能直接「应用」
+  configurePlanStore(getDefaultPlansRoot())
+  // git 仓库缓存：远端 sha 未变则完全不克隆；安装从缓存拷贝，不再克隆第二次
+  configureRepoCache(getDefaultRepoCacheRoot())
+  // 启动时修剪一次：超期未访问 / 超总量上限的仓库工作树
+  void pruneRepoCache().catch((error: unknown) => {
+    logger.warn('Failed to prune skill repo cache', { error: (error as Error).message })
+  })
+  // 启动时给底座补种一次：底座机制上线前装的技能、外部工具装的技能都能补齐内容来源
+  void seedLibrarySafe()
   configureSourceAuthProvider((parsed) => {
     const settings = readSkillManagerSettings(getDefaultSkillManagerSettingsPath())
     return {
       token: getSkillManagerToken(parsed.host),
       timeoutMs: settings.networkTimeoutMs,
     }
-  })
-
-  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.GET_OVERVIEW, async () => {
-    return toOverview(await scanInventoryWithDisabled())
   })
 
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.SCAN, async (_event, value: unknown) => {
@@ -310,16 +369,6 @@ export function registerSkillManagerHandlers(): void {
       ...inventory,
       scopes: inventory.scopes.filter(scope => scope.scope.id === scopeId),
     } satisfies Inventory
-  })
-
-  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.LIST_SKILLS, async (_event, value: unknown) => {
-    const filter = parseListFilter(value)
-    const inventory = await scanInventoryWithDisabled()
-    return inventory.scopes
-      .filter(scope => !filter.scopeId || scope.scope.id === filter.scopeId)
-      .flatMap(scope => scope.skills)
-      .filter(skill => !filter.state || skill.state === filter.state)
-      .filter(skill => !filter.groupKey || `${skill.origin.sourceType}:${skill.origin.source}@${skill.origin.ref ?? ''}` === filter.groupKey)
   })
 
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.READ_SKILL, async (_event, value: unknown) => {
@@ -337,8 +386,21 @@ export function registerSkillManagerHandlers(): void {
     return getRepoCatalog(scopeId, groupKey)
   })
 
-  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.INSTALL_SKILLS, async (_event, value: unknown) => {
-    return invalidating(() => installSkills(parseInstallPayload(value)))
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.PREVIEW_SELECTION, async (_event, value: unknown) => {
+    // 刻意不传 progressHooks：勾选预览是纯本地计算（catalog 由 repo-catalog 缓存），
+    // 上报进度会让页面底部的 ProgressStrip 在弹窗背后闪一下，属于噪音。
+    // 真下载/真写盘的长任务（安装、应用计划、检查更新）才挂进度。
+    return previewSelection(parseSelectionPayload(value))
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.APPLY_SELECTION, async (event, value: unknown) => {
+    const request = parseApplyPlanPayload(value)
+    return invalidating(() => applyUpdatePlan(request, progressHooksFor(event, 'selection')), '应用改选')
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.INSTALL_SKILLS, async (event, value: unknown) => {
+    const request = parseInstallPayload(value)
+    return invalidating(() => installSkills(request, undefined, progressHooksFor(event, 'install')), '安装技能')
   })
 
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.PROJECTS_LIST, async () => {
@@ -357,10 +419,45 @@ export function registerSkillManagerHandlers(): void {
     await invalidating(() => unregisterProject(id, getDefaultProjectRegistryPath()))
   })
 
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.PROJECTS_PICK, async (event) => {
+    // 目录选择器挂在发起请求的窗口上，避免弹到别的窗口后面
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const result = owner
+      ? await dialog.showOpenDialog(owner, { properties: ['openDirectory'], title: '选择项目根目录' })
+      : await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择项目根目录' })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0] ?? null
+  })
+
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.PROJECTS_RESCAN, async (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null) throw new Error('项目参数非法')
     const id = requiredString((value as Record<string, unknown>).id, '项目 ID', 200)
     return invalidating(() => rescanProject(id, getDefaultProjectRegistryPath()))
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.FOLDERS_LIST, async () => {
+    return readFolderRegistry(getDefaultFolderRegistryPath()).folders
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.FOLDERS_ADD, async (_event, value: unknown) => {
+    if (typeof value !== 'object' || value === null) throw new Error('文件夹参数非法')
+    const path = requiredString((value as Record<string, unknown>).path, '目录路径', 4096)
+    return invalidating(() => addFolder(path, getDefaultFolderRegistryPath()))
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.FOLDERS_REMOVE, async (_event, value: unknown) => {
+    if (typeof value !== 'object' || value === null) throw new Error('文件夹参数非法')
+    const id = requiredString((value as Record<string, unknown>).id, '文件夹 ID', 200)
+    await invalidating(() => removeFolder(id, getDefaultFolderRegistryPath()))
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.FOLDERS_PICK, async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const result = owner
+      ? await dialog.showOpenDialog(owner, { properties: ['openDirectory'], title: '选择技能根目录' })
+      : await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择技能根目录' })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0] ?? null
   })
 
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.SET_ENABLED, async (_event, value: unknown) => {
@@ -418,12 +515,13 @@ export function registerSkillManagerHandlers(): void {
     return deleteSkillManagerToken(host)
   })
 
-  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.CHECK_UPDATES, async (_event, value: unknown) => {
-    return checkUpdates(parseCheckUpdatesPayload(value))
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.CHECK_UPDATES, async (event, value: unknown) => {
+    return checkUpdates(parseCheckUpdatesPayload(value), progressHooksFor(event, 'check'))
   })
 
-  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.APPLY_PLAN, async (_event, value: unknown) => {
-    return invalidating(() => applyUpdatePlan(parseApplyPlanPayload(value)))
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.APPLY_PLAN, async (event, value: unknown) => {
+    const request = parseApplyPlanPayload(value)
+    return invalidating(() => applyUpdatePlan(request, progressHooksFor(event, 'apply')), '应用更新计划')
   })
 
   safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.UNDO_PLAN, async (_event, value: unknown) => {
@@ -481,4 +579,40 @@ export function registerSkillManagerHandlers(): void {
     const { scopeId, name } = parseSkillPayload(value)
     return invalidating(() => deleteSkill({ scopeId, name }))
   })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.UNINSTALL_SKILL, async (event, value: unknown) => {
+    const { scopeId, name } = parseSkillPayload(value)
+    return invalidating(() => uninstallSkill({ scopeId, name }, progressHooksFor(event, 'uninstall')), '删除技能')
+  })
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.DISCOVER_LIST, async () => listDiscover(false))
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.DISCOVER_REFRESH, async () => listDiscover(true))
+
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.CURATED_LIST, async () => listCurated())
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.CURATED_ADD, async (_event, value: unknown) => {
+    return addCurated(parseCuratedAdd(value))
+  })
+  safeHandle(ipcMain, SKILL_MANAGER_IPC_CHANNELS.CURATED_REMOVE, async (_event, value: unknown) => {
+    if (typeof value !== 'object' || value === null) throw new Error('精选项参数非法')
+    return removeCurated(requiredString((value as Record<string, unknown>).key, '精选项 key', 500))
+  })
+}
+
+function parseCuratedAdd(value: unknown): CuratedAddRequest {
+  if (typeof value !== 'object' || value === null) throw new Error('精选参数非法')
+  const payload = value as Record<string, unknown>
+  const name = requiredString(payload.name, '技能名称', 200)
+  const origin = payload.origin as SkillOrigin
+  if (typeof origin !== 'object' || origin === null || typeof origin.sourceType !== 'string') throw new Error('精选来源非法')
+  return {
+    name,
+    note: optionalString(payload.note, '备注', 500),
+    origin: {
+      sourceType: origin.sourceType,
+      source: requiredString(origin.source, '来源', 2000),
+      sourceUrl: optionalString(origin.sourceUrl, '来源 URL', 2000),
+      ref: optionalString(origin.ref, 'ref', 200),
+      skillPath: optionalString(origin.skillPath, 'skillPath', 2000),
+    },
+  }
 }

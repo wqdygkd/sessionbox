@@ -3,10 +3,10 @@ import type { InstallPaths } from './installer-core.ts'
 import type { ProjectInstallPaths } from './project-installer.ts'
 import { isAbsolute, resolve } from 'node:path'
 import process from 'node:process'
-import { resolveSource } from '../sources/catalog.ts'
+import { readSkillManagerRegistry, writeSkillManagerRegistry } from '../infra/registry.ts'
+import { resolveSource } from '../infra/sources/catalog.ts'
 import { installSkillsCore } from './installer-core.ts'
 import { installSkillsToProject } from './project-installer.ts'
-import { readSkillManagerRegistry, writeSkillManagerRegistry } from './registry.ts'
 
 export interface RemovedServicePaths {
   registryPath: string

@@ -212,7 +212,7 @@ interface Scope {
 │  services/{registry,projects,favorites,presets,settings,history}.ts│
 └─────────┬─────────────────────────────────────────────────────────┘
           ▼
-  GitHub API / codeload tarball / git CLI（可选）/ 本地文件系统
+  git CLI（GitHub 与通用 git 共用）/ 本地文件系统
 ```
 
 ### 5.2 模块与文件
@@ -261,7 +261,8 @@ shared/skill-manager.ts           # 纯类型 / 常量 / 纯函数（状态矩�
 | config | `skill-manager/lock-backups/` | 写锁前的快照（回滚用） | include | never |
 | assets | `skill-manager/trash/` | 被移除/被覆盖的技能目录 + manifest | manifest-only | never |
 | assets | `skill-manager/disabled/` | 被禁用的技能目录/链接记录 | include | never |
-| cache | `skill-manager/repos/` | tree / tarball / ETag 缓存 | never | always |
+| assets | `skill-manager/library/` | **技能底座**：安装到全局/项目都从这里复制 | include | never |
+| cache | `skill-manager/repos/` | 远端仓库快照（按 commit sha 命名的克隆工作树） | never | always |
 | cache | `skill-manager/staging/` | 安装暂存区 | never | always |
 | cache | `skill-manager/tmp/` | 临时文件 | never | always |
 
@@ -790,7 +791,7 @@ D ∩ X       → disabled-drift（被外部恢复）
 ```text
 输入源 → 归一化 (owner/repo, ref, subpath)
       → 拉取仓库元信息（默认分支 / 私有 / archived）
-      → 拉取 tree 或 tarball → 发现技能（SKILL.md 路径 + name/description）
+      → 克隆到仓库缓存（命中 commit sha 就复用）→ 扫工作树发现技能（SKILL.md 路径 + name/description）
       → 仓库技能面板：搜索 / 多选（默认不勾选；已安装的自动勾上）
       → 选择目标（global / 某个项目）+ 安装方式（copy / symlink）
       → 冲突检查（目标同名目录、同名不同源、项目锁 invalid）
@@ -951,12 +952,11 @@ skillPath：仓库相对路径，根目录技能写 'SKILL.md'
 
 ```text
 1. 解析 ref：记录里的 ref，否则仓库默认分支；记录 resolvedRef + commitSha。
-2. 拉远端快照：
-   a. GitHub：GET /repos/{owner}/{repo}/git/trees/{ref}?recursive=1
-      → 所有 blob path + 目录 tree SHA；truncated 则改用 tarball。
-   b. 通用 git（TFS/Azure/自建，无 API）：git ls-remote + 浅克隆到 cache，
-      扫描 SKILL.md；folder SHA 用 git rev-parse HEAD:<skillDir>（根技能 HEAD^{tree}，见 §8.6）。
-   c. GitHub tree 失败 → 回退 codeload tarball；仍失败 → 组状态 unreachable，不产出删除项。
+2. 拉远端快照（GitHub 与通用 git 走同一条路，都靠仓库缓存）：
+   a. `git ls-remote` 探远端 commit sha（轻请求，不克隆）；
+   b. 命中 `<data>/cache/skill-manager/repos/<host>/<owner>/<repo>/` 且 HEAD 与远端 sha 一致就用它；不一致就原地 `fetch` + `reset --hard`；目录不存在才克隆；
+   c. 扫工作树里的 SKILL.md；folder SHA 用 git rev-parse HEAD:<skillDir>（根技能 HEAD^{tree}，见 §8.6）。
+   d. 克隆失败 → 组状态 unreachable，不产出删除项。
 3. 建立远端目录：Map<skillPath, {name, folderSha}>，同时保留按 name 的唯一索引。
 4. 取 tracked 集合 = `selectedNames` ∪ 锁条目 ∪ registry 记录（去掉 forked / 明确不跟踪的 / `state: removed` 墓碑 / `lockManaged: false` 的本地接管）。
 5. 逐技能判定（见 9.2）。
@@ -966,7 +966,7 @@ skillPath：仓库相对路径，根目录技能写 'SKILL.md'
 
 > **只更新选中的**：`tracked` 来自 `selectedNames`，不是「远端全部技能」。仓库里另外 9 个没选的技能既不会出现在 update 计划里，也不会被下载；它们只出现在「可安装」提示中，要装必须走 §9.8 的仓库技能面板。
 
-**缓存**：GitHub tree 响应按 `(source, ref)` 缓存 5 分钟，ETag 复用；通用 git 按 `(source, ref, commit)` 缓存浅克隆，复用前先 `git ls-remote` 校验 commit；离线时用上次快照并标 `stale`。
+**缓存**：GitHub 与 git 都按 `(source, ref)` 缓存浅克隆工作树，工作树按 commit sha 命名，所以「远端没变 → 0 次克隆、0 次下载」；离线时用上次快照并标 `stale`。
 
 **触发时机**：进入技能库/更新页、窗口重新聚焦、手动点「检查」时触发；距 `lastCheckedAt` 超过 `autoCheckIntervalHours`（默认 24h）才真正发请求，后台静默执行，失败只更新组状态、不弹窗。这样「上游删了技能」不需要用户先想到去点检查。
 
@@ -1037,7 +1037,7 @@ for each tracked skill S:
 
 ```text
 0. 校验 plan 仍然有效（锁指纹 + 远端 commit 未变；变了就重算）。
-1. 下载 tarball → staging；解压时做路径穿越 / 大小 / 条目数防护。
+1. 从仓库缓存的工作树里拷选中技能 → staging（`copyTreeSafe` 拒绝符号链接、跳过 .git/node_modules）；
 2. 逐项校验：SKILL.md 存在、frontmatter 可解析、name 与计划一致。
 3. 对每个选中项：
    - remove：目录/链接 → trash；锁删除；registry 标 deleted。
@@ -1398,57 +1398,64 @@ disabled --卸载--> removed        （禁用区目录 → 回收站；锁条目
 
 命名空间：`window.skillManager`；通道前缀 `skill-manager:`；全部走 `safeHandle` / `safeOn`。
 
+> **以下为实际注册的通道**（以 `tools/skill-manager/shared/skill-manager.ts` 的 `SKILL_MANAGER_CHANNELS` 为唯一来源；
+> 表格与之漂移时以代码为准）。`EVENT_` 开头的键只能被 `on()` 订阅，不能被 `invoke()` 调用。
+
 | 通道 | 入参 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `get-overview` | — | `Overview` | scope 列表、计数、问题数、最近检查时间 |
-| `scan` | `{ scopeId? }` | `Inventory` | 重新扫描并返回分组 |
-| `list-skills` | `{ scopeId?, groupKey?, state? }` | `RepoGroupView[]` | 技能库 |
-| `read-skill` | `{ scopeId, name }` | `{ markdown, files }` | 预览 SKILL.md 与文件树 |
-| `resolve-source` | `{ input, ref? }` | `SourceCatalog` | 安装前浏览（全部技能） |
-| `repo-catalog` | `{ scopeId, groupKey }` | `RepoCatalog` | 已安装仓库的「管理技能」面板：全部远端技能 + 本地状态 + 已选标记 |
-| `preview-selection` | `{ scopeId, groupKey, selectedNames }` | `UpdatePlan` | 改选后先看 diff（安装/更新/移除计数） |
-| `apply-selection` | `{ planId, selectedNames, keepBackup? }` | `OperationResult` | 应用改选（事务） |
-| `install` | `{ source, ref?, skills, target, mode }` | `OperationResult` | 安装 |
-| `uninstall` | `{ scopeId, names, keepBackup }` | `OperationResult` | 卸载 |
-| `check-updates` | `{ scopeId?, groupKey? }` | `UpdatePlan[]` | 检查 |
-| `apply-update` | `{ planId, selections }` | `OperationResult` | 应用 |
-| `set-enabled` | `{ scopeId, names, enabled }` | `OperationResult` | 禁用/启用 |
-| `adopt-skill` | `AdoptRequest` | `OperationResult` | 接管 orphan；`source` 模式写锁，`local` 只登记 |
-| `repair-lock` | `{ scopeId, names? }` | `OperationResult` | 修复锁哈希 |
-| `projects-list` | — | `ProjectRecord[]` | 项目 |
-| `projects-add` | `{ path }` | `ProjectRecord` | 添加 |
-| `projects-remove` | `{ id }` | `void` | 仅「忘记」登记，不动磁盘 |
-| `favorites-list` | — | `FavoritesState` | 收藏 + 分类 |
-| `favorites-toggle` | `{ originKey, favorite }` | `FavoritesState` | 收藏 |
-| `favorites-update` | `{ originKey, categories?, note? }` | `FavoritesState` | 分类/备注 |
-| `categories-create` | `{ name, icon? }` | `Category` | 新建 |
-| `categories-update` | `{ id, name?, icon?, order? }` | `Category` | 编辑 |
-| `categories-delete` | `{ id }` | `FavoritesState` | 删除 |
-| `presets-list` | — | `SkillPreset[]` | 预设列表 |
-| `presets-save` | `{ preset }` | `SkillPreset` | 新建/更新预设 |
-| `presets-delete` | `{ id }` | `void` | 删除预设（不卸载已装技能） |
-| `presets-preview-apply` | `PresetApplyRequest` | `UpdatePlan` | 目标差异预览；不写盘 |
-| `presets-apply` | `{ planId, selections? }` | `OperationResult` | 应用预设（事务） |
-| `presets-export` | `{ id }` | `string` | 导出 JSON |
-| `presets-import` | `{ json, overwrite? }` | `SkillPreset` | 导入（不自动应用） |
-| `tombstones-list` | `{ scopeId? }` | `Tombstone[]` | 已移除记录 |
-| `tombstones-reinstall` | `{ scopeId, name, target? }` | `OperationResult` | 按墓碑来源重装 |
-| `tombstones-forget` | `{ scopeId, name }` | `void` | 只删本地追踪记录 |
-| `history-list` | `{ limit? }` | `HistoryEntry[]` | 历史 |
-| `history-rollback` | `{ id }` | `OperationResult` | 撤销 |
-| `trash-list` | — | `TrashEntry[]` | 回收站 |
-| `trash-restore` | `{ id }` | `OperationResult` | 恢复 |
-| `trash-purge` | `{ ids? }` | `void` | 永久删除 |
-| `open-path` | `{ scopeId, name? }` | `void` | 在文件管理器打开 |
-| `event-progress` | — | `ProgressEvent` | 下载/安装/更新进度 |
-| `event-inventory-changed` | — | `{ scopeId }` | 外部变更 |
+| `scan` | `{ scopeId? }` | `Inventory` | 全量扫描（含禁用区合并），前端据此做筛选与分组 |
+| `read-skill` | `{ scopeId, name }` | `{ markdown, files, truncated }` | 预览 SKILL.md 与顶层文件树 |
+| `resolve-source` | `{ input, ref? }` | `SourceCatalog` | 安装前浏览来源里有哪些技能 |
+| `repo-catalog` | `{ scopeId, groupKey }` | `RepoCatalog` | 仓库面板：远端全部技能 + 本地状态 + 已选标记（**面板打开时解析一次来源，catalog 存进 catalogCache**） |
+| `preview-selection` | `{ scopeId, groupKey, selectedNames }` | `UpdatePlan`（`kind: 'selection'`） | 改选预览：新勾 → install，取消勾 → remove（**复用 `repo-catalog` 缓存的 catalog，不再打远端**；缓存缺失才解析） |
+| `apply-selection` | `{ planId, names }` | `ApplyPlanResult` | 应用改选（与更新共用事务内核） |
+| `install-skills` | `InstallSkillsRequest` | `InstallResult` | 安装到全局或项目 |
+| `check-updates` | `{ scopeId, groupKey }` | `UpdatePlan`（`kind: 'update'`） | 检查单个仓库组 |
+| `apply-plan` | `{ planId, names }` | `ApplyPlanResult` | 应用更新计划 |
+| `undo-plan` | `{ scopeId, historyId? }` | `UndoPlanResult` | 撤销最近一次应用（回放旧锁字节） |
+| `set-enabled` | `{ scopeId, names, enabled }` | `SetEnabledResult` | 禁用 / 启用 |
+| `adopt-skill` | `AdoptRequest` | `AdoptResult` | 接管未托管；`source` 写锁，`local` 只登记 |
+| `delete-skill` | `{ scopeId, name }` | `DeleteSkillResult` | 删除未托管技能（进回收站） |
+| `projects-list` | — | `ProjectRecord[]` | 项目登记表 |
+| `projects-add` | `{ path }` | `ProjectRecord` | 登记项目 |
+| `projects-remove` | `{ id }` | `void` | 只「忘记」登记，不动磁盘 |
+| `projects-rescan` | `{ id }` | `ProjectRecord` | 重扫单个项目 |
+| `trash-list` | — | `TrashListResult` | 回收站条目 + 保留策略 |
+| `trash-restore` | `{ operationId, name }` | `TrashMutationResult` | 恢复（不自动改锁，返回 warning） |
+| `trash-delete` | `{ operationId, name }` | `TrashMutationResult` | 永久删除单项 |
+| `trash-clear` | — | `TrashClearResult` | 清空回收站 |
+| `settings-get` | — | `SkillManagerSettings` | 设置 |
+| `settings-update` | `Partial<SkillManagerSettings>` | `SkillManagerSettings` | 合并后规范化写回 |
+| `tokens-list` | — | `TokenState` | 已存令牌的脱敏视图 |
+| `token-save` | `{ host, token }` | `TokenState` | safeStorage 信封加密保存 |
+| `token-delete` | `{ host }` | `TokenState` | 删除令牌 |
+| `favorites-get` | — | `FavoritesView` | 收藏 + 分类 + 安装状态 join |
+| `favorites-toggle` | `FavoriteToggleRequest` | `FavoritesView` | 收藏 / 取消 |
+| `favorites-update` | `FavoriteUpdateRequest` | `FavoritesView` | 改分类 / 备注 / 显示名 |
+| `favorites-category-save` | `FavoriteCategoryRequest` | `FavoritesView` | 新建 / 重命名分类 |
+| `favorites-category-delete` | `id: string` | `FavoritesView` | 删除分类（收藏不删） |
+| `presets-get` | — | `PresetsFile` | 预设清单 |
+| `preset-save` | `PresetSaveRequest` | `PresetsFile` | 新建 / 更新（只保存勾选项） |
+| `preset-delete` | `id: string` | `PresetsFile` | 删除预设（不卸载技能） |
+| `preset-apply` | `PresetApplyRequest` | `PresetApplyResult` | 应用到 global / project / custom |
+| `presets-import` | `raw: string` | `PresetsFile` | 导入 JSON（不自动应用） |
+| `presets-export` | — | `PresetsExportResult` | 导出 JSON |
+| `removed-list` | — | `RemovedSkillsResult` | 墓碑（已移除记录） |
+| `removed-reinstall` | `{ scopeId, name }` | `InstallResult` | 按来源重装 |
+| `removed-forget` | `{ scopeId, name }` | `void` | 只删本地追踪记录 |
+| `event-progress` | — | `ProgressEvent` | **主进程 → 渲染层**：长任务阶段进度（≥100ms 节流） |
+
+**已删除**（阶段三重构时清理，无消费者）：
+`get-overview`（`scan` 已含所需信息）、`list-skills`（筛选改为前端纯函数 `shared/view-model.ts`，
+顺带消灭后端第二套 groupKey 拼接）。渲染层的 `getSkillManagerApi()` 逃生口一并移除。
 
 约束：
 
 - 渲染层只能传 `scopeId` / `name` / `originKey`，**不能传任意绝对路径**用于写操作；路径由 backend 从 registry 解析。
-- 唯一例外：`presets-preview-apply` / `presets-apply` 可传 `custom.path`（用户明确指定目标目录）。backend 必须 `realpath` + 校验（存在、是目录、非 `/`/home 根/应用数据根/系统目录），且只能用于预设应用，不能绕过到单技能安装。
-- 所有写通道返回统一的 `OperationResult { ok, changed, warnings, errors, historyId }`。
-- 进度事件节流（≥100ms），避免刷爆渲染层。
+- 唯一例外：`preset-apply` 可传 `target.path`（用户明确指定目标目录）。backend 必须 `realpath` + 校验（存在、是目录、非 `/`/home 根/应用数据根/系统目录），且只能用于预设应用，不能绕过到单技能安装。
+- 写通道统一经 `withWriteLease`（进程内串行 + `.write.lock`）+ 失效库存缓存，见 `backend/infra/write-queue.ts`。
+- 错误码（`InstallTransactionError.code`）**不上行**：`ipc-error.ts` 统一折叠成可读中文，渲染层拿不到 code。
+- 进度事件节流（≥100ms），`done` / `error` 终态不受节流。
 
 ---
 
@@ -1456,24 +1463,25 @@ disabled --卸载--> removed        （禁用区目录 → 回收站；锁条目
 
 ### 15.1 信息架构
 
-工具路由（`subRoutes`，路由驱动，不用本地 tab）：
+工具路由（`subRoutes`，路由驱动，不用本地 tab）：**6 个页签**（`renderer/tabs.ts` 是唯一来源）
 
 ```text
 /tools/skill-manager/installed   技能库（默认）
-/tools/skill-manager/updates     更新中心
+/tools/skill-manager/updates     更新（仓库一览 + 计划）
 /tools/skill-manager/favorites   收藏
-/tools/skill-manager/presets     预设与恢复
+/tools/skill-manager/presets     预设与「已移除」分段
 /tools/skill-manager/projects    项目
-/tools/skill-manager/settings    设置（右侧 inspector 或独立子路由）
+/tools/skill-manager/settings    设置
 ```
 
-实现：[`tools/skill-manager/renderer/`](../tools/skill-manager/renderer/)，按 §15.7 的组件映射落位；样式只使用 `DESIGN.md` 的令牌与 `renderer/shared/components/ui` 组件。
+页面实现：[`renderer/pages/SkillManagerPage.vue`](../tools/skill-manager/renderer/pages/SkillManagerPage.vue)
+是 **71 行的薄壳**（竖脊 + 数据装载 + 视图分发）；每个页签一个视图组件，见
+[`renderer/components/views/`](../tools/skill-manager/renderer/components/views/)。
+跨视图共享状态集中在 [`renderer/stores/skillManager.ts`](../tools/skill-manager/renderer/stores/skillManager.ts)。
 
-工具页 header：
-
-- 左：图标 + 「技能管理」+ 一句「N 个技能 · M 个仓库 · K 项待处理」。
-- 右：主按钮随视图变化（技能库 →「安装技能」；更新 →「检查全部更新」；收藏 →「新建分类」；预设 →「新建预设」；项目 →「添加项目」）+ 一个「更多」。
-- 不把版本、路径、长说明放进 header。
+**工具页 header 约束**：顶栏**不注入任何按钮或状态**（DESIGN §13.2 第 10 条）。主操作落在各视图自己的
+48px 工具条右端：技能库「安装技能」、更新「检查全部更新」、收藏「新建分类」、预设「新建预设」、
+项目「添加项目」、设置「保存设置」。
 
 ### 15.2 骨架
 
@@ -1563,6 +1571,10 @@ toolbar: [检查全部更新]  [策略: 安全 ▾]        上次检查 12:31
 - 取消勾选已安装技能 = 卸载到回收站（不是「跳过更新」）；「跳过本次更新」在更新对话框里做。
 - 已禁用的技能显示「已禁用」，保持勾选；取消勾选 = 从禁用区移除并退出选择集。
 - 底部实时汇总；「应用更改」走 §9.8 的事务，失败项不影响成功项，结果可撤销。
+- **打开面板才读远端，改勾选只算本地**：打开时 `repo-catalog` 解析一次来源（克隆 / 抓取 / `ls-remote`），
+  把 catalog 记进 `catalogCache`；之后每次勾选变化的 `preview-selection` 直接用这份 catalog，
+  不再打远端。任何写操作后 `clearCatalogCache()`，所以陈旧窗口只有「面板开着的那段时间」；
+  重开面板会重新解析。
 - 加载失败时保留骨架与上次快照，标 `stale`，禁用主按钮。
 - 非 GitHub 来源只显示 host + ref + 路径，不渲染 star / PR / GitHub 专属徽标；TFS 显示 `tfs.example.internal… · main`。
 
@@ -1703,11 +1715,10 @@ toolbar: [检查全部更新]  [策略: 安全 ▾]        上次检查 12:31
 - **扫描**：一次 `readdir` + 每条目 `lstat`；frontmatter 只读前 8KB。500 个技能目标 < 150ms。
 - **hash**：只在检查/应用/接管时算；用 `(mtimeMs,size)` 缓存，未变则复用。
 - **网络**：
-  - tree API 按 `(source, ref)` 缓存 5 分钟；ETag/If-None-Match。
+  - 远端快照统一走仓库缓存：`ls-remote` 先探 sha，与工作树 HEAD 相同直接复用 `repos/<host>/<owner>/<repo>/`；变了才 `fetch` + `reset --hard` 原地更新，解析与安装共用同一份工作树。
   - 更新检查并发 3；安装/应用串行。
-  - tarball 只在应用时下载；大小上限（默认 100MB）可配。
-  - GitHub 速率：未认证 60/h；提示配置 token；403/429 指数退避，不降级为「删除」。
-  - 通用 git：无 API 限流，但浅克隆有成本；按 `(source, ref, commit)` 缓存，`ls-remote` 先探 commit，未变直接复用。
+  - GitHub 走 git 协议，不再受 REST 未认证 60/h 限制；私有库仍用 PAT（按 host 存在 secret-box 里）。
+  - 浅克隆有成本：按 `(source, ref)` 缓存，`ls-remote` 先探 commit，未变直接复用。
   - 预设应用按 `(source, ref)` 去重，同一仓库只拉一次快照；多项共享同一棵树。
 - **UI**：分组折叠默认只展开有问题的组。
 
@@ -1721,11 +1732,11 @@ toolbar: [检查全部更新]  [策略: 安全 ▾]        上次检查 12:31
 | 仓库改名/转移 | GitHub 301 跟随；记录新 `source`，提示「来源已变更」 |
 | 仓库 404 | 组级 `source-gone`，逐技能保留；不判 removed |
 | 私有仓库无权限 | GitHub 401/403、git `Authentication failed` / `could not read Username` → 「需要 token / 无权访问」；不重试到封禁，不判 removed |
-| 本机没有 git | 通用 git 源（TFS/Azure/自建）不可用；提示安装 git，或改用 GitHub API / 本地目录 |
+| 本机没有 git | 所有远端来源（GitHub 与通用 git）都不可用；提示安装 git，或改用本地目录 |
 | 预设目标无效 | 拒绝应用，不创建目录；提示原因（不存在/是文件/系统目录/无权限） |
 | 预设来源不可用 | 该项 `unavailable`；其它项继续，计划里单独列出 |
 | 预设 exact 遇到 forked | 跳过该技能并提示，不删除用户保留的本地版本 |
-| tree truncated | 回退 tarball/clone；再失败 → `unknown` |
+| 克隆失败 / 仓库过大 | 组状态 `unreachable`，不产出删除项；提示检查网络或改用本地目录 |
 | 锁含 merge 冲突 | 只读，展示冲突行号；不写 |
 | 锁版本未知 | 只读，提示 CLI 版本不匹配 |
 | 磁盘满 | 预检可用空间（技能大小 × 2）；失败回滚 |
@@ -1786,7 +1797,125 @@ toolbar: [检查全部更新]  [策略: 安全 ▾]        上次检查 12:31
 
 ---
 
-## 20. 附录
+## 20. 实现状态与已知缺口
+
+> 本节记录「文档承诺 vs 代码现实」的差集，避免下一个人把已实现的东西重做一遍、
+> 或把没做的东西当成做了。**改完任何一项请同步本节。**
+
+### 20.1 已落地（阶段三重构后）
+
+| 主题 | 落点 |
+| --- | --- |
+| 写操作串行化 | `infra/write-queue.ts`：进程内队列 + `.write.lock`（O_EXCL、10s 过期接管、重入拒绝）+ 写后统一失效库存缓存 |
+| 进度事件 | `EVENT_PROGRESS` 通道 + `ipc/events.ts`（≥100ms 节流，终态直发）；install / check / apply / selection 均已发事件，渲染层由 `parts/ProgressStrip.vue` 显示 |
+| 事务单一份实现 | `core/install/kernel.ts` + 两个声明式适配器（global / project）；两条 `*-installer` 从 974 行降到 592 行 |
+| 概念单实例 | `core/concepts/{origin,skill-name}.ts`、`infra/{errors,fs-primitives,skill-hash}.ts` |
+| 改选即成员关系 | `preview-selection` / `apply-selection`；取消勾选 = 移入回收站（`tests/selection-plan.test.ts` 锁住语义） |
+| SKILL.md 预览 | `read-skill` 接线到 `dialogs/SkillPreviewDialog.vue`（此前通道存在但无人调用） |
+| 扫描失败不清空 | store 保留上次快照 + `stale` 标记 + 顶部提示条 |
+| 状态/动作标签 | `shared/labels.ts` 唯一来源（15 状态 + 10 动作 + 3 移除原因 + 10 进度阶段） |
+| 筛选/搜索 | `shared/view-model.ts` 纯函数（含单测）；后端不再为筛选择开通道 |
+| 设置三项可达 | `trashRetentionDays` / `trashMaxBytes` / `disabledLockPolicy` 在设置页可改（此前只有只读展示） |
+| 设置保存可回滚 | 草稿 + 显式保存（此前每个控件 `@change` 直接提交，失败后界面与磁盘不一致） |
+| 收藏闭环 | 取消收藏 / 备注 / 分类增删改 / 安装到当前作用域（此前收藏页零操作，3 个通道从未被调用） |
+| 预设逐项生效 | 保存与申请都按勾选过滤；`selectedKeys` 首次真正传给后端 |
+
+### 20.2 尚未实现（有意保留的缺口）
+
+| 缺口 | 影响 | 备注 |
+| --- | --- | --- |
+| ~~`services/` 与 `core/` `infra/` 并存~~ | — | **已收敛**：`core/` 放纯业务（concepts / locks / install / plan / scan / hash），`infra/` 放外部世界（errors / fs-primitives / skill-hash / write-queue / registry / history / executor / archive / sources）。`services/` 只剩 scope 适配器与编排层（projects / settings / favorites / presets / 各 `*-service`），且 **`core` 与 `infra` 不再依赖 `services`**（依赖方向单向） |
+| `asSkillsRoot` 高级目标 | 设置里选「把某目录直接当技能根」不可用 | 目前后端两处直接拒绝，语义未定 |
+| 从 `skills-lock.json` 反向生成预设、修复锁哈希 | 文档 §11.5 / §12 提过，未做 | 属 C 档，非必需 |
+| 外部变更推送（`fs.watch` → `event-inventory-changed`） | CLI 改了锁之后需要手动刷新 | 通道未注册 |
+| 回收站自动清理（`cleanupTrash`） | 过期条目不会自动删，只能手动清空 | 函数存在但生产路径未调用 |
+
+> 已修复（原列在本表）：① 计划落盘（`core/plan/store.ts`，cache 层 `skill-manager/plans`，
+> 重启后仍可「应用」，应用成功后自动清除）；② `getRepoCatalog` 改用与主表相同的
+> `scanInventoryWithDisabled` 库存（仓库面板不再把「已禁用」显示成「未安装」）；
+> ③ 记账收口到 `core/install/accounting.ts`（registry 记录 + 三个集合 + 历史只写一次），
+> 并顺带修掉合并适配器时引入的**组键回归**——全局侧曾漏掉 `global|` 前缀，
+> 现在两 scope 统一走 `concepts/origin.ts` 的 `groupKey(scopeId, origin)`，
+> 由 `tests/install-parity.test.ts` 的断言锁住。
+
+### 20.3 技能名与去重规则（易踩）
+
+名字是**身份键**之一，两条派生路径必须一致，否则会出现「锁里一个名字、远端另一个名字」，
+表现为更新时 `staging-missing`（现场：`skills/taste-skill/SKILL.md` 的 frontmatter 写
+`design-taste-frontend`，目录叫 `taste-skill`）。
+
+| 情形 | 规则 |
+| --- | --- |
+| **嵌套技能**（`skills/<dir>/SKILL.md`） | `name = <dir>`，**不看 frontmatter**；frontmatter 名只放进 `frontmatterName` 供展示 |
+| **根技能**（仓库根就是 `SKILL.md`） | `name = frontmatter.name → rootSkillName（仓库名 / @skill）→ 目录名`。根技能没有自己的目录名可用，克隆目录名往往是临时名 |
+| 同一 `skillPath` 出现多次 | `resolveSource` 收尾处 `dedupeBySkillPath` 只保留第一条，并写一条 warning（`已合并 N 个指向同一目录的重复条目`） |
+
+配套的兜底在 `applyUpdatePlanCore`：**先按 `toPath` 解析条目、再统一下载**，暂存时用解析出的
+条目（不是按名字回筛），查找时 `entry.name` 与 `item.name` 两个键都试。这样即使历史上已经
+写进了「名字不一致」的锁记录，更新也能正常完成（`tests/plan-name-mismatch.test.ts` 锁住）。
+
+### 20.4 远端仓库缓存（`infra/git-cache.ts`）
+
+GitHub 与通用 git 来源共用一套缓存：来源不再「每次解析都临时克隆一遍」，也不再走
+GitHub API 文件树 + codeload tarball（那等于检查更新打一次 API、安装再下一次 tarball，两趟网络）。
+克隆落在 cache 层：
+
+```
+<data>/cache/skill-manager/repos/<host>/<owner>/<repo>/       ← 工作树（一个仓库一个目录）
+<data>/cache/skill-manager/repos/<host>/<owner>/.tmp-<repo>/  ← 首次克隆的临时目录
+```
+
+例：`repos/github.com/mattpocock/skills/`。
+
+- **目录照正常克隆的形状**：`host/owner/repo`，一眼能看出是哪个仓库；不再用 `sha256(source@ref)` 的哈希目录名；
+- **临时目录固定名 `.tmp-<repo>`**：不掺时间戳与随机串；它只会在克隆被中断时残留，
+  所以克隆前直接删同名目录、启动时整树清 `.tmp-*`，不需要按年龄清理；
+- **一个仓库一个目录、不按 commit 分层**：远端变了就 `git fetch --depth 1` + `git reset --hard` **原地更新**，
+  缓存不会随提交数无限增长；
+- **GitHub 也走克隆**：`owner/repo` 归一成 `https://github.com/owner/repo.git`（`githubGitUrl`），
+  与 git 来源共用同一套缓存，所以「解析 → 检查更新 → 安装」整条流程只克隆一次；
+- **先 `ls-remote` 探 sha**：与工作树 HEAD 相同 → 0 次网络抓取，只 touch 一下 mtime；
+- **首次克隆原子落地**：删掉同名 `.tmp-<repo>` → 克隆到 `.tmp-<repo>` → `rename` 成 `<repo>`，
+  不会暴露半成品，进程被杀留下的临时目录下次自动清；
+- **解析与安装共用**：`resolveSource`（`resolveGitCatalogViaCache` / `resolveGithubCatalogViaClone`）与
+  `stageCatalog` 都走 `ensureRepoClone`，安装是从缓存工作树拷贝；
+- **修剪**：启动时 `pruneRepoCache()`，按「未访问天数（默认 30）→ 总量上限（默认 2 GB）」删仓库，
+  同时清 `.tmp-*` 与旧哈希布局残留（`repos/<16位hex>/`）；「清缓存」（`clean: always`）也会带走它；
+- **健壮性三件套**（照 `skills` CLI）：`filter.lfs.*` 全部置空（没装 git-lfs 也能 checkout）、
+  `core.longpaths=true`（Windows 长路径）、`LC_ALL=C`（英文错误正则才能命中，否则认证/不存在识别会失效）。
+
+**改名保持简单**：不引入 `rename` 动作。远端改名后旧名匹配不到 → `remove`，新名出现在 `add`
+（未安装）里由用户确认安装；这样不需要额外的锁重写与收藏迁移。
+
+### 20.5 与 `npx skills` 的兼容面（未变）
+锁格式、排序、尾换行、哈希算法、v1/v2/v3 版本语义**全部保持**（§1、§2）；
+`tests/locks.test.ts` 用 fixture 断言「读入 → 格式化 → 逐字节还原」，
+不再依赖本仓库自身的 `skills-lock.json`（旧版本读真实仓库状态，换机器就红）。
+
+### 20.6 技能底座（`services/skill-library.ts`）
+
+**数据目录里保存的那一份技能本体**，是安装的内容来源：
+
+```
+<assets>/skill-manager/library/<技能名>/
+  SKILL.md …
+  .skill-manager-meta.json      { name, source?, ref?, contentHash?, publishedAt }
+```
+
+- **安装 = 从底座复制**：全局（`~/.agents/skills/<name>`）与项目（`<项目>/.agents/skills/<name>`）
+  都是同一个流程——先把来源内容发布进底座，再 `commitStagedDirectory(底座目录 → 目标)`；
+  所以「装到哪」只是部署副本，底座才是唯一内容来源（`kernel.ts` / `planner-core.ts` 两个提交点）；
+- **发布是原子的**：先复制到同层 `tmp-*` 再 rename 覆盖，底座里不会出现半个技能；
+- **`meta.json` 不落到目标**：`copyTreeSafe` 跳过 `.skill-manager-*`，目标目录只有技能正文；
+- **接管（adopt）也发布**：承认这份内容为正本，顺手写进底座；
+- **补种（seed）**：启动时与每次写操作后，技能根里有、底座里没有的复制进来；
+  **底座已有的不覆盖**——底座是来源，不能被部署副本反向覆盖；
+- **卸载不删底座**：底座是重装/换机/上游删库后的底稿，`clean: never`；
+- **禁用技能不补种**：本体在 `assets/skill-manager/disabled/`，由启用流程自行发布。
+
+---
+
+## 21. 附录
 
 ### A. 目录结构（运行期）
 
@@ -1801,13 +1930,14 @@ toolbar: [检查全部更新]  [策略: 安全 ▾]        上次检查 12:31
     history.json
     lock-backups/<opId>.json
   cache/skill-manager/
-    repos/<hash>/{tree.json,tarball.tar.gz,meta.json}
+    repos/<host>/<owner>/<repo>/             远端仓库工作树（一个仓库一个目录，原地更新）
     staging/<opId>/
     tmp/
 <assets>/
   skill-manager/
     trash/<opId>/{manifest.json,<scope>/<name>/…}
     disabled/<scopeId>/{index.json,<name>/…}
+    library/<技能名>/                     # 技能底座（SKILL.md… + .skill-manager-meta.json）
 ```
 
 ### B. 状态与动作

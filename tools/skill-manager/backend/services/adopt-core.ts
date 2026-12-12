@@ -13,20 +13,23 @@ import type {
 import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readGlobalLock, writeGlobalLock } from '../locks/global-lock.ts'
-import { readProjectLock, writeProjectLock } from '../locks/project-lock.ts'
-import { resolveSource } from '../sources/catalog.ts'
-import { removePath, writeTextAtomic } from './executor.ts'
-import { hashSkillDirectory } from './hash.ts'
-import { appendSkillManagerHistory } from './history.ts'
+import { hashSkillDirectory } from '../core/hash.ts'
+import { readGlobalLock, writeGlobalLock } from '../core/locks/global-lock.ts'
+import { readProjectLock, writeProjectLock } from '../core/locks/project-lock.ts'
+import { removePath, writeTextAtomic } from '../infra/executor.ts'
+import { appendSkillManagerHistory } from '../infra/history.ts'
+import { readSkillManagerRegistry, upsertGroup, upsertRecord, writeSkillManagerRegistry } from '../infra/registry.ts'
+import { resolveSource } from '../infra/sources/catalog.ts'
 import { originKeyOf } from './installer-core.ts'
 import { projectSourceOf } from './project-source.ts'
-import { readSkillManagerRegistry, upsertGroup, upsertRecord, writeSkillManagerRegistry } from './registry.ts'
+import { publishToLibrary } from './skill-library.ts'
 
 export interface AdoptPaths {
   registryPath: string
   historyPath: string
   backupRoot: string
+  /** 技能底座（数据目录）：接管后把内容发布进底座，后续更新/重装才有内容来源 */
+  libraryRoot?: string
 }
 
 export class AdoptError extends Error {
@@ -89,6 +92,11 @@ export async function adoptSkillCore(
   const operationId = randomUUID()
   const installMode = targetStat.isSymbolicLink() ? 'symlink' : 'copy'
   const contentHash = await hashSkillDirectory(targetPath)
+  // 接管 = 承认这份内容是某个技能的正本，顺手发布进底座：
+  // 之后无论更新还是重装到别的 scope，内容都从这里复制。
+  if (paths.libraryRoot) {
+    await publishToLibrary(paths.libraryRoot, request.name, targetPath, { contentHash }).catch(() => undefined)
+  }
   const registry = readSkillManagerRegistry(paths.registryPath)
   const previousRecord = registry.scopes[scope.id]?.records[request.name]
   const oldRaw = scope.kind === 'project'

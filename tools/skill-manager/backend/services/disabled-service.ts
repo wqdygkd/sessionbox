@@ -1,10 +1,11 @@
-import type { Scope, SetEnabledRequest, SetEnabledResult } from '../../shared/skill-manager.ts'
+import type { SetEnabledRequest, SetEnabledResult } from '../../shared/skill-manager.ts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { logger } from '../../../../backend/utils/logger.ts'
+import { buildGroups, scanInventory, summaryOf } from '../core/scan/scanner.ts'
+import { readSkillManagerRegistry } from '../infra/registry.ts'
 import { readDisabledIndex } from './disabled-index.ts'
 import { setEnabledCore } from './disabled.ts'
-import { exists } from './executor.ts'
 import {
   getDefaultDisabledRoot,
   getDefaultHistoryPath,
@@ -13,16 +14,8 @@ import {
   getDefaultSkillManagerSettingsPath,
   getDefaultTrashRoot,
 } from './installer.ts'
-import { readSkillManagerRegistry } from './registry.ts'
 import { buildRemovedViews } from './removed-views.ts'
-import { buildGroups, scanInventory, summaryOf } from './scanner.ts'
 import { readSkillManagerSettings } from './settings.ts'
-
-export interface DisabledDrift {
-  scopeId: string
-  name: string
-  reason: string
-}
 
 function defaultDisabledPaths() {
   const settings = readSkillManagerSettings(getDefaultSkillManagerSettingsPath())
@@ -41,25 +34,6 @@ export async function setSkillEnabled(request: SetEnabledRequest): Promise<SetEn
   const scope = inventory.scopes.find(item => item.scope.id === request.scopeId)?.scope
   if (!scope) throw new Error(`未找到作用域：${request.scopeId}`)
   return setEnabledCore(request, scope, defaultDisabledPaths())
-}
-
-/** 只读检测：禁用索引存在但活动目录又出现。 */
-export async function detectDisabledDrift(): Promise<DisabledDrift[]> {
-  const inventory = await scanInventory()
-  const drifting: DisabledDrift[] = []
-  for (const item of inventory.scopes) {
-    const index = await readDisabledIndex(getDefaultDisabledRoot(), item.scope.id)
-    for (const entry of Object.values(index.entries)) {
-      if (await exists(join(item.scope.skillsDir, entry.name))) {
-        drifting.push({ scopeId: item.scope.id, name: entry.name, reason: '禁用记录存在，但活动目录再次出现' })
-      }
-    }
-  }
-  return drifting
-}
-
-export function disabledSkillPath(scope: Scope, name: string): string {
-  return join(scope.skillsDir, name)
 }
 
 const INVENTORY_CACHE_MS = 2_000

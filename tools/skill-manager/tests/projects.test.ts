@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { configureProjectRegistryProvider, scanInventory } from '../backend/core/scan/scanner.ts'
 import { projectScopeId, readProjectRegistry, registerProject, rescanProject } from '../backend/services/projects.ts'
-import { configureProjectRegistryProvider, scanInventory } from '../backend/services/scanner.ts'
 
 test('项目登记：扫描已登记项目并更新 lastScanAt', async () => {
   const root = await mkdtemp(join(tmpdir(), 'edt-skill-project-'))

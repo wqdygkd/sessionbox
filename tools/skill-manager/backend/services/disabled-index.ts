@@ -1,7 +1,7 @@
-import type { SkillManagerDisabledEntry, SkillManagerDisabledIndex } from '../../shared/skill-manager.ts'
-import { mkdir, readdir, readFile } from 'node:fs/promises'
+import type { SkillManagerDisabledIndex } from '../../shared/skill-manager.ts'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeTextAtomic } from './executor.ts'
+import { writeTextAtomic } from '../infra/executor.ts'
 
 export function disabledScopeDirName(scopeId: string): string {
   return scopeId.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'scope'
@@ -36,23 +36,4 @@ export async function readDisabledIndex(root: string, scopeId: string): Promise<
 export async function writeDisabledIndex(index: SkillManagerDisabledIndex, root: string): Promise<void> {
   await mkdir(getDisabledScopeDir(root, index.scopeId), { recursive: true })
   await writeTextAtomic(getDisabledIndexPath(root, index.scopeId), `${JSON.stringify(index, null, 2)}\n`)
-}
-
-export async function listDisabledScopeIds(root: string): Promise<string[]> {
-  try {
-    const entries = await readdir(root, { withFileTypes: true })
-    return entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
-  }
-  catch {
-    return []
-  }
-}
-
-export async function listAllDisabledEntries(root: string): Promise<SkillManagerDisabledEntry[]> {
-  const result: SkillManagerDisabledEntry[] = []
-  for (const scopeDir of await listDisabledScopeIds(root)) {
-    const index = await readDisabledIndex(root, scopeDir)
-    result.push(...Object.values(index.entries))
-  }
-  return result
 }

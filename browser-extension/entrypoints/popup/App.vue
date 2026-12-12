@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { getPopupTabs } from '../../lib/features/registry.ts'
 import type { ShellConnectionState } from '../../lib/shell/types.ts'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import InterceptorPanel from '../../lib/features/interceptor/PopupPanel.vue'
+import { getPopupTabs } from '../../lib/features/registry.ts'
 
 const tabs = getPopupTabs()
 const activeTab = ref(tabs[0]?.id ?? 'interceptor')

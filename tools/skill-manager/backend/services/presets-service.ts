@@ -6,10 +6,8 @@ import type {
   PresetsFile,
   PresetTarget,
 } from '../../shared/skill-manager.ts'
-import { readFavorites } from './favorites.ts'
-import { appendSkillManagerHistory } from './history.ts'
+import { appendSkillManagerHistory } from '../infra/history.ts'
 import {
-  getDefaultFavoritesPath,
   getDefaultInstallPaths,
   getDefaultLockBackupRoot,
   getDefaultPresetsPath,
@@ -113,18 +111,4 @@ export async function applyPreset(request: PresetApplyRequest): Promise<PresetAp
     detail: `预设 ${preset.name} · ${result.mode}`,
   }, paths.historyPath)
   return result
-}
-
-/** 预留给 UI 的“收藏转预设”：只取来源，不读文件。 */
-export function presetItemsFromFavoriteCategory(categoryId: string) {
-  const file = readFavorites(getDefaultFavoritesPath())
-  return Object.entries(file.items)
-    .filter(([, item]) => item.categories.includes(categoryId))
-    .map(([key, item]) => ({
-      key,
-      name: item.name,
-      origin: item.origin,
-      installName: item.name,
-      enabled: true,
-    }))
 }

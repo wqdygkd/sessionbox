@@ -5,13 +5,13 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { readProjectLock } from '../backend/locks/project-lock.ts'
+import { hashSkillDirectory } from '../backend/core/hash.ts'
+import { readProjectLock } from '../backend/core/locks/project-lock.ts'
+import { scanScope } from '../backend/core/scan/scanner.ts'
+import { readSkillManagerRegistry, writeSkillManagerRegistry } from '../backend/infra/registry.ts'
 import { adoptSkillCore } from '../backend/services/adopt-core.ts'
-import { hashSkillDirectory } from '../backend/services/hash.ts'
 import { createUpdatePlanCore } from '../backend/services/planner-core.ts'
-import { readSkillManagerRegistry, writeSkillManagerRegistry } from '../backend/services/registry.ts'
 import { forgetRemovedCore, reinstallRemovedCore } from '../backend/services/removed-core.ts'
-import { scanScope } from '../backend/services/scanner.ts'
 
 async function makeSkill(root: string, name: string, content = 'hello'): Promise<string> {
   const dir = join(root, name)

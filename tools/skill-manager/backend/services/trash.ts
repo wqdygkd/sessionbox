@@ -8,7 +8,7 @@ import type {
 } from '../../shared/skill-manager.ts'
 import { lstat, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { exists, restoreTrashEntry } from './executor.ts'
+import { exists, restoreTrashEntry } from '../infra/executor.ts'
 import { DEFAULT_SKILL_MANAGER_SETTINGS } from './settings.ts'
 
 interface ManifestEntry {

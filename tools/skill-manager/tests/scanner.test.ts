@@ -9,7 +9,7 @@ import {
   parseSkillFrontmatter,
   readSkill,
   scanInventory,
-} from '../backend/services/scanner.ts'
+} from '../backend/core/scan/scanner.ts'
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: ${name} skill\ncategory: test\n---\n# ${name}\n`
 

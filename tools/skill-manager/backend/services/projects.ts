@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { basename, parse, resolve } from 'node:path'
 import process from 'node:process'
 import { readJsonDocument, writeJsonDocument } from '../../../../backend/utils/json-store.ts'
-import { readProjectLock } from '../locks/project-lock.ts'
+import { readProjectLock } from '../core/locks/project-lock.ts'
 
 export const PROJECT_REGISTRY_VERSION = 1 as const
 

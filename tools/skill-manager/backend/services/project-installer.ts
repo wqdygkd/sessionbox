@@ -1,47 +1,30 @@
+// 项目 scope 的安装适配器。
+//
+// 与全局适配器的差别只有四处：锁格式（v1/v2、排序、尾换行、备份）、
+// 锁条目字段（computedHash 而非 skillFolderHash）、来源写法（本地来源转成项目相对路径）、
+// 以及本地来源需要 realpath。事务顺序与回滚规则统一在 core/install/kernel.ts。
 import type {
   InstallConflict,
   InstallResult,
   InstallSkillsRequest,
+  ProgressHooks,
   ProjectLockEntry,
   ProjectLockFile,
-  SkillManagerHistoryEntry,
-  SkillManagerRecord,
   SourceCatalog,
   SourceCatalogEntry,
 } from '../../shared/skill-manager.ts'
-import type { TrashEntry } from './executor.ts'
+import type { InstallKernelAdapter, PreparedSkill } from '../core/install/kernel.ts'
 import { randomBytes } from 'node:crypto'
-import { lstat, mkdir, realpath, rm } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { logger } from '../../../../backend/utils/logger.ts'
-import { readProjectLock, writeProjectLock } from '../locks/project-lock.ts'
-import { resolveSource } from '../sources/catalog.ts'
-import {
-  commitStagedDirectory,
-  createTrashSession,
-  exists,
-  InstallTransactionError,
-  moveToTrash,
-  restoreTrashEntry,
-} from './executor.ts'
-import { hashSkillDirectory } from './hash.ts'
-import { appendSkillManagerHistory } from './history.ts'
-import {
-  isSafeName,
-  normalizeNames,
-  originKeyOf,
-  originOf,
-  stageCatalog,
-  validateStagedSkill,
-} from './installer-core.ts'
+import { isSafeSkillName, normalizeSkillNames } from '../core/concepts/skill-name.ts'
+import { writeInstallAccounting } from '../core/install/accounting.ts'
+import { lockUnavailable, runInstallTransaction } from '../core/install/kernel.ts'
+import { readProjectLock, writeProjectLock } from '../core/locks/project-lock.ts'
+import { InstallTransactionError } from '../infra/errors.ts'
+import { lstatOrNull } from '../infra/fs-primitives.ts'
 import { projectSourceOf } from './project-source.ts'
 import { projectScopeId } from './projects.ts'
-import {
-  readSkillManagerRegistry,
-  upsertGroup,
-  upsertRecord,
-  writeSkillManagerRegistry,
-} from './registry.ts'
 
 export interface ProjectInstallPaths {
   projectPath: string
@@ -52,25 +35,18 @@ export interface ProjectInstallPaths {
   historyPath: string
   stagingRoot: string
   backupRoot: string
+  /** 技能底座（数据目录）：项目安装也从这里复制；未给则退回 staging 直提交 */
+  libraryRoot?: string
 }
 
-interface PreparedProjectInstall {
-  name: string
-  entry: SourceCatalogEntry
-  stagingDir: string
-  contentHash: string
-  action: 'install' | 'update'
-}
-
-interface CommittedProjectInstall {
-  target: string
-  trashed: TrashEntry | undefined
-}
-
-/** 安装/更新一组技能到项目目录，只写项目锁 v1；失败不删除旧目录。 */
+/**
+ * 安装/更新一组技能到项目目录，只写项目锁；失败不删除旧目录。
+ * 锁写入带 `expectedRaw` 守卫（项目锁是团队资产，绝不能覆盖别人的写入）。
+ */
 export async function installSkillsToProject(
   request: InstallSkillsRequest,
   paths: ProjectInstallPaths,
+  hooks: ProgressHooks = {},
 ): Promise<InstallResult> {
   const requestedProject = request.projectPath ? resolve(request.projectPath) : paths.projectPath
   if (requestedProject !== paths.projectPath) {
@@ -78,130 +54,70 @@ export async function installSkillsToProject(
   }
   const projectPath = await realpath(requestedProject)
   const scopeId = request.scopeId?.startsWith('project:') ? request.scopeId : projectScopeId(projectPath)
-  const names = normalizeNames(request.names)
+  const names = normalizeSkillNames(request.names)
   const operationId = `smproj_${Date.now()}_${randomBytes(4).toString('hex')}`
 
-  const lock = await readProjectLock(projectPath)
-  if (!lock.ok) {
-    throw new InstallTransactionError('lock-invalid', `项目锁不可用：${lock.message}`)
-  }
+  return runInstallTransaction({
+    request: { ...request, names, scopeId },
+    adapter: createProjectAdapter(paths, projectPath, scopeId),
+    operationId,
+    hooks,
+  })
+}
 
-  const catalog = await resolveSource(request.input, request.ref)
-  if (catalog.sourceType === 'local') catalog.source = await realpath(catalog.source)
-  const conflicts = await preflight(names, catalog, lock.data, projectPath, paths)
-  if (conflicts.length > 0) {
-    return {
-      operationId,
-      scopeId,
-      status: 'conflict',
-      installed: [],
-      updated: [],
-      conflicts,
-      warnings: catalog.warnings,
+function createProjectAdapter(
+  paths: ProjectInstallPaths,
+  projectPath: string,
+  scopeId: string,
+): InstallKernelAdapter {
+  return {
+    scopeId,
+    lockLabel: 'skills-lock.json',
+    paths: {
+      skillsDir: paths.skillsDir,
       lockPath: paths.lockPath,
       registryPath: paths.registryPath,
-    }
-  }
-
-  const stagingRoot = join(paths.stagingRoot, operationId)
-  const staged = new Map<string, string>()
-  const session = createTrashSession(paths.trashRoot, operationId, scopeId, 'install')
-  const committed: CommittedProjectInstall[] = []
-  const warnings = [...catalog.warnings]
-
-  try {
-    await mkdir(stagingRoot, { recursive: true })
-    await stageCatalog(catalog, names, stagingRoot, staged)
-
-    const prepared: PreparedProjectInstall[] = []
-    for (const name of names) {
-      const entry = catalog.entries.find(item => item.name === name)!
-      const stagingDir = staged.get(name)
-      if (!stagingDir) throw new InstallTransactionError('staging-missing', `未生成暂存目录：${name}`)
-      const contentHash = await validateStagedSkill(stagingDir, name, entry, warnings)
-      prepared.push({
-        name,
-        entry,
-        stagingDir,
-        contentHash,
-        action: await exists(join(paths.skillsDir, name)) ? 'update' : 'install',
+      historyPath: paths.historyPath,
+      stagingRoot: paths.stagingRoot,
+      trashRoot: paths.trashRoot,
+      libraryRoot: paths.libraryRoot,
+    },
+    async readLock() {
+      const lock = await readProjectLock(projectPath)
+      if (!lock.ok) throw lockUnavailable('项目锁', lock.message)
+      return { raw: lock.raw, data: lock.data }
+    },
+    async prepareCatalog(catalog) {
+      // 本地来源统一成 realpath：锁里写的是相对路径，前缀必须稳定
+      if (catalog.sourceType === 'local') catalog.source = await realpath(catalog.source)
+      return catalog
+    },
+    preflight: (names, catalog, lockData) => preflightProject(names, catalog, lockData as ProjectLockFile, projectPath, paths),
+    buildLock: (lockData, prepared, catalog) => buildNextProjectLock(lockData as ProjectLockFile, prepared, catalog, projectPath),
+    async writeLock(next, guard) {
+      const written = await writeProjectLock(next as ProjectLockFile, projectPath, {
+        operationId: guard.operationId,
+        backupRoot: paths.backupRoot,
+        expectedRaw: guard.expectedRaw,
       })
-    }
-
-    const beforeCommit = await readProjectLock(projectPath)
-    if (!beforeCommit.ok || beforeCommit.raw !== lock.raw) {
-      throw new InstallTransactionError('lock-changed', 'skills-lock.json 在安装过程中被修改，已取消安装')
-    }
-
-    for (const item of prepared) {
-      const target = join(paths.skillsDir, item.name)
-      let trashed: TrashEntry | undefined
-      if (await exists(target)) {
-        trashed = await moveToTrash(session, target, item.name, originOf(catalog, item.entry), await safeHash(target))
-      }
-      try {
-        await commitStagedDirectory(item.stagingDir, paths.skillsDir, item.name, operationId)
-      }
-      catch (error) {
-        if (trashed) await restoreTrashEntry(trashed).catch(() => {})
-        throw error
-      }
-      committed.push({ target, trashed })
-    }
-
-    const now = new Date().toISOString()
-    const nextLock = buildNextProjectLock(lock.data, prepared, catalog, projectPath)
-    const written = await writeProjectLock(nextLock, projectPath, {
-      operationId,
-      backupRoot: paths.backupRoot,
-      expectedRaw: lock.raw,
-    })
-
-    const installed = prepared.filter(item => item.action === 'install').map(item => item.name)
-    const updated = prepared.filter(item => item.action === 'update').map(item => item.name)
-    const trashRef = session.entries.length > 0 ? session.id : undefined
-
-    try {
-      writeRegistryAfterProjectInstall(prepared, catalog, scopeId, operationId, now, written.fingerprint, paths)
-    }
-    catch (error) {
-      warnings.push(`registry 写入失败：${(error as Error).message}`)
-      logger.warn('Failed to write skill-manager project registry', { error: (error as Error).message })
-    }
-
-    try {
-      appendProjectHistory(operationId, scopeId, prepared, now, paths)
-    }
-    catch (error) {
-      warnings.push(`history 写入失败：${(error as Error).message}`)
-      logger.warn('Failed to write skill-manager project history', { error: (error as Error).message })
-    }
-
-    return {
-      operationId,
-      scopeId,
-      status: 'ok',
-      installed,
-      updated,
-      conflicts: [],
-      warnings,
-      lockPath: paths.lockPath,
-      registryPath: paths.registryPath,
-      trashRef,
-    }
-  }
-  catch (error) {
-    await rollbackCommitted(committed).catch((rollbackError) => {
-      warnings.push(`回滚失败：${(rollbackError as Error).message}`)
-    })
-    throw error
-  }
-  finally {
-    await rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
+      return { raw: written.raw, fingerprint: written.fingerprint }
+    },
+    afterCommit({ prepared, catalog, lock, now, operationId, warnings }) {
+      writeInstallAccounting({
+        prepared,
+        catalog,
+        scopeId,
+        operationId,
+        now,
+        lockFingerprint: lock.fingerprint,
+        paths,
+        warnings,
+      })
+    },
   }
 }
 
-async function preflight(
+async function preflightProject(
   names: string[],
   catalog: SourceCatalog,
   lock: ProjectLockFile,
@@ -216,7 +132,7 @@ async function preflight(
       continue
     }
     seen.add(name)
-    if (!isSafeName(name)) {
+    if (!isSafeSkillName(name)) {
       conflicts.push({ name, reason: 'invalid-name', message: `技能名不合法：${name}` })
       continue
     }
@@ -256,7 +172,7 @@ async function preflight(
 
 function buildNextProjectLock(
   lock: ProjectLockFile,
-  prepared: PreparedProjectInstall[],
+  prepared: PreparedSkill[],
   catalog: SourceCatalog,
   projectPath: string,
 ): ProjectLockFile {
@@ -278,6 +194,7 @@ function buildNextProjectLock(
     else delete entry.ref
     skills[item.name] = entry
   }
+  // 按读入版本写回：v1/v2 都不降级
   return { ...lock, version: lock.version, skills }
 }
 
@@ -297,106 +214,4 @@ function sameProjectSource(
 
 function stripTrailingSlash(value: string): string {
   return value.replace(/\/+$/, '')
-}
-
-function writeRegistryAfterProjectInstall(
-  prepared: PreparedProjectInstall[],
-  catalog: SourceCatalog,
-  scopeId: string,
-  operationId: string,
-  now: string,
-  lockFingerprint: string,
-  paths: ProjectInstallPaths,
-): void {
-  const registry = readSkillManagerRegistry(paths.registryPath)
-  const scope = registry.scopes[scopeId] ?? { records: {} }
-  registry.scopes[scopeId] = scope
-  for (const item of prepared) {
-    const previous = scope.records[item.name]
-    const record: SkillManagerRecord = {
-      name: item.name,
-      dirName: item.name,
-      origin: originOf(catalog, item.entry),
-      installMode: 'copy',
-      baseline: { contentHash: item.contentHash, capturedAt: now, source: 'install' },
-      remote: {
-        folderSha: item.entry.folderSha,
-        resolvedRef: catalog.resolvedRef,
-        commitSha: catalog.commitSha,
-        fetchedAt: now,
-      },
-      tracked: true,
-      forked: false,
-      state: 'installed',
-      installedAt: previous?.installedAt ?? now,
-      updatedAt: now,
-      removedAt: null,
-      removedReason: null,
-      trashRef: null,
-    }
-    upsertRecord(registry, scopeId, item.name, record)
-  }
-  scope.lastScanAt = now
-  scope.lockFingerprint = lockFingerprint
-
-  const groupKey = `${scopeId}|${originKeyOf(catalog)}`
-  const previous = registry.groups[groupKey]
-  upsertGroup(registry, groupKey, {
-    selectedNames: unique([...(previous?.selectedNames ?? []), ...prepared.map(item => item.name)]),
-    installedNames: unique([...(previous?.installedNames ?? []), ...prepared.map(item => item.name)]),
-    lastFetchedNames: catalog.entries.map(entry => entry.name),
-    lastFetchedAt: now,
-    resolvedRef: catalog.resolvedRef,
-    commitSha: catalog.commitSha,
-    lastPlanId: operationId,
-  })
-  writeSkillManagerRegistry(registry, paths.registryPath)
-}
-
-function appendProjectHistory(
-  operationId: string,
-  scopeId: string,
-  prepared: PreparedProjectInstall[],
-  now: string,
-  paths: ProjectInstallPaths,
-): void {
-  const entry: SkillManagerHistoryEntry = {
-    id: `hist_${operationId}`,
-    at: now,
-    action: prepared.some(item => item.action === 'update') ? 'update' : 'install',
-    scopeId,
-    operationId,
-    names: prepared.map(item => item.name),
-    status: 'ok',
-  }
-  appendSkillManagerHistory(entry, paths.historyPath)
-}
-
-async function rollbackCommitted(committed: CommittedProjectInstall[]): Promise<void> {
-  for (const item of [...committed].reverse()) {
-    await rm(item.target, { recursive: true, force: true }).catch(() => {})
-    if (item.trashed) await restoreTrashEntry(item.trashed)
-  }
-}
-
-async function safeHash(path: string): Promise<string | undefined> {
-  try {
-    return await hashSkillDirectory(path)
-  }
-  catch {
-    return undefined
-  }
-}
-
-async function lstatOrNull(path: string): Promise<Awaited<ReturnType<typeof lstat>> | null> {
-  try {
-    return await lstat(path)
-  }
-  catch {
-    return null
-  }
-}
-
-function unique<T>(values: T[]): T[] {
-  return [...new Set(values)]
 }

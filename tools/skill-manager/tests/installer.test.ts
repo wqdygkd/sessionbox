@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { restoreTrashEntry } from '../backend/services/executor.ts'
+import { restoreTrashEntry } from '../backend/infra/executor.ts'
 import { installSkillsCore } from '../backend/services/installer-core.ts'
 
 let root = ''

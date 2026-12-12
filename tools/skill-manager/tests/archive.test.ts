@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { gzipSync } from 'node:zlib'
-import { ArchiveError, extractTarGz, extractTarGzFile } from '../backend/services/archive.ts'
+import { ArchiveError, extractTarGz, extractTarGzFile } from '../backend/infra/archive.ts'
 
 interface Entry {
   name: string

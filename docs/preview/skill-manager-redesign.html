@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>技能管理 · 重新设计预览</title>
+<style>
+  :root {
+    /* ── 颜色：直接取自 renderer/shared/styles/tokens.scss ── */
+    --color-primary: #3390ec;
+    --color-primary-strong: #006dc3;
+    --color-primary-soft: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    --color-primary-light: color-mix(in srgb, var(--color-primary) 20%, transparent);
+
+    --color-success: #007b54;
+    --color-warning: #975f00;
+    --color-error: #cf1c28;
+    --color-on-solid: #ffffff;
+
+    --color-app-bg: #edf3f8;
+    --color-text-primary: #0b1724;
+    --color-text-secondary: #526273;
+    --color-text-tertiary: #5f6f80;
+    --color-border-light: #dfe8ef;
+    --color-border: #cbd8e3;
+
+    --color-raised: #fbfdff;
+    --color-sheet: rgba(255, 255, 255, 0.92);
+    --color-input: #ffffff;
+    --color-field: #ffffff;
+    --color-table: #fbfdff;
+    --color-button: #ffffff;
+    --color-fill: #edf3f8;
+    --color-fill-soft: color-mix(in oklab, var(--color-fill) 70%, var(--color-raised));
+    --color-well: color-mix(in oklab, var(--color-fill) 34%, transparent);
+    --color-highlight: rgba(255, 255, 255, 0.6);
+
+    /* ── 形状 ── */
+    --radius-xs: 7px;
+    --radius-sm: 10px;
+    --radius-control: 11px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 22px;
+
+    /* ── 深度 ── */
+    --shadow-sm: 0 10px 34px rgba(27, 57, 87, 0.10);
+    --shadow-md: 0 18px 48px rgba(29, 62, 94, 0.10);
+    --shadow-focus: 0 0 0 1px var(--color-on-solid), 0 0 0 3px var(--color-primary-strong);
+
+    /* ── 尺寸 ── */
+    --topbar-height: 48px;
+    --rail-width: 48px;
+    --toolbar-height: 48px;
+    --spine-width: 98px;
+
+    /* ── 字 ── */
+    --font-ui: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: "Cascadia Mono", "Roboto Mono", "SF Mono", Menlo, Consolas, monospace;
+    --font-brand: "Nunito", "Roboto", sans-serif;
+    --fs-xs: 11px;
+    --fs-sm: 12px;
+    --fs-base: 14px;
+
+    --duration-fast: 140ms;
+    --duration-base: 190ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    color: var(--color-text-primary);
+    font-family: var(--font-ui);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    background: #c8d4e2;
+  }
+
+  ::selection { background: color-mix(in srgb, var(--color-primary) 24%, transparent); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+
+  /* ══════════════ 桌面与窗口 ══════════════ */
+
+  .desktop {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    background:
+      radial-gradient(1100px 640px at 50% -8%, #f2f6fb 0%, rgba(242, 246, 251, 0) 60%),
+      radial-gradient(820px 560px at 12% 84%, #bcd4ef 0%, rgba(188, 212, 239, 0) 66%),
+      radial-gradient(720px 520px at 92% 18%, #cfe9dd 0%, rgba(207, 233, 221, 0) 62%),
+      linear-gradient(160deg, #dbe4ee 0%, #cfdae8 100%);
+  }
+
+  .stage-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+  .window {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin-left: -720px;
+    margin-top: -440px;
+    width: 1440px;
+    height: 880px;
+    border-radius: 11px;
+    overflow: hidden;
+    background: rgba(251, 253, 255, 0.82);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    box-shadow:
+      0 34px 96px -24px rgba(10, 24, 40, 0.5),
+      0 2px 8px rgba(10, 24, 40, 0.14),
+      0 0 0 1px rgba(9, 20, 33, 0.12);
+    transform: scale(var(--fit, 1));
+    transform-origin: center center;
+  }
+
+  .lights {
+    position: absolute;
+    left: 20px;
+    top: 18px;
+    display: flex;
+    gap: 8px;
+    z-index: 50;
+  }
+  .lights i { display: block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.16); }
+  .lights .l-close { background: #ff5f57; }
+  .lights .l-min { background: #febc2e; }
+  .lights .l-zoom { background: #28c840; }
+
+  .shell { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  /* ══════════════ 标题栏（整宽、透明、无下边线） ══════════════ */
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 var(--topbar-height);
+    height: var(--topbar-height);
+    padding: 0 16px 0 84px;
+    background: transparent;
+    user-select: none;
+    position: relative;
+    z-index: 40;
+  }
+
+  .tool-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 268px;
+    height: 34px;
+    padding: 0 9px 0 5px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    transition: background var(--duration-fast) var(--ease-out);
+  }
+  .tool-chip:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); }
+
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-xs);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-strong);
+    flex: none;
+  }
+  .tile svg { width: 15px; height: 15px; }
+
+  .chip-name { font-size: var(--fs-base); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chev { width: 12px; height: 12px; color: var(--color-text-tertiary); flex: none; }
+  .topbar-desc {
+    min-width: 0; max-width: 46%;
+    font-size: var(--fs-sm); color: var(--color-text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .grow { flex: 1 1 auto; min-width: 8px; }
+
+  /* ══════════════ 主体 ══════════════ */
+
+  .body { display: flex; flex: 1; min-height: 0; }
+
+  /* ── 左轨 48px（透明、无右缘线） ── */
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 var(--rail-width);
+    width: var(--rail-width);
+    padding: 8px 0 12px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .rail-btn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px; height: 36px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-secondary);
+    transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  }
+  .rail-btn svg { width: 16px; height: 16px; }
+  .rail-btn:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); color: var(--color-text-primary); }
+  .rail-btn.is-on { background: var(--color-primary-soft); color: var(--color-primary-strong); }
+  .rail-btn.is-on::before {
+    content: "";
+    position: absolute;
+    left: -6px; top: 50%;
+    transform: translateY(-50%);
+    width: 3px; height: 18px;
+    border-radius: 0 2px 2px 0;
+    background: var(--color-primary);
+  }
+  .rail-btn .run-dot {
+    position: absolute; right: 5px; bottom: 5px;
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--color-primary);
+  }
+  .rail-divider { width: 24px; height: 1px; background: var(--color-border-light); margin: 4px 0; }
+  .rail-grow { flex: 1 1 auto; }
+
+  .stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+  /* ══════════════ 主表面 + 竖脊 ══════════════ */
+
+  .surface {
+    display: flex;
+    flex: 1;
+    min-height: 0; min-width: 0;
+    margin: 0;
+    border: 1px solid color-mix(in srgb, var(--color-on-solid) 58%, var(--color-border-light));
+    border-radius: var(--radius-lg);
+    border-bottom-right-radius: 0;
+    background: var(--color-sheet);
+    overflow: hidden;
+  }
+
+  .spine {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 0 0 var(--spine-width);
+    width: var(--spine-width);
+    padding: 10px 8px;
+    border-right: 1px solid var(--color-border-light);
+    background: var(--color-fill-soft);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .spine-tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 32px;
+    padding: 0 9px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+    text-align: left;
+    transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  }
+  .spine-tab .cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spine-tab .badge { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  .spine-tab:hover { border-color: var(--color-border-light); background: var(--color-input); color: var(--color-text-primary); }
+  .spine-tab.is-on {
+    border-color: color-mix(in srgb, var(--color-primary) 17%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+    color: var(--color-text-primary);
+    font-weight: 500;
+  }
+  .spine-tab.is-on .badge { color: var(--color-text-secondary); }
+  .spine-grow { flex: 1; }
+  .spine-grip { flex: none; width: 18px; height: 3px; margin: 8px auto 2px; border-radius: 999px; background: var(--color-border-light); }
+
+  .pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+
+  /* ══════════════ 工具条 48px ══════════════ */
+
+  .pane-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 var(--toolbar-height);
+    height: var(--toolbar-height);
+    padding: 0 14px;
+    border-bottom: 1px solid var(--color-border-light);
+    min-width: 0;
+  }
+  .pane-bar .spacer { flex: 1 1 auto; min-width: 8px; }
+  .pane-meta { font-size: var(--fs-sm); color: var(--color-text-tertiary); white-space: nowrap; }
+
+  .pane-body { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 16px; scrollbar-color: #c6d2de transparent; scrollbar-width: thin; }
+  .scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+  .scroll::-webkit-scrollbar-thumb { background: #ccd7e3; border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; }
+  .scroll::-webkit-scrollbar-thumb:hover { background: #b6c4d3; background-clip: padding-box; }
+
+  /* ══════════════ 控件 ══════════════ */
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 11px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-button);
+    color: var(--color-text-primary);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+  }
+  .btn:hover { border-color: color-mix(in oklab, var(--color-border) 60%, var(--color-text-tertiary)); }
+  .btn:active { background: var(--color-fill); }
+  .btn:disabled { color: var(--color-text-tertiary); }
+  .btn svg { width: 13px; height: 13px; }
+
+  .btn.is-primary { background: var(--color-primary-strong); border-color: var(--color-primary-strong); color: #fff; }
+  .btn.is-primary:hover { background: color-mix(in oklab, var(--color-primary-strong) 86%, #000); border-color: color-mix(in oklab, var(--color-primary-strong) 86%, #000); }
+
+  .btn.is-text { border: 0; background: transparent; color: var(--color-text-secondary); }
+  .btn.is-text:hover { background: var(--color-fill); color: var(--color-text-primary); }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 28px; height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--color-text-secondary);
+    flex: none;
+    transition: color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+  }
+  .icon-btn:hover { color: var(--color-text-primary); background: var(--color-fill); }
+  .icon-btn svg { width: 14px; height: 14px; }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-input);
+    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  }
+  .search:focus-within { border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
+  .search svg { width: 14px; height: 14px; flex: none; color: var(--color-text-secondary); }
+  .search input { border: 0; background: transparent; outline: none; font-size: var(--fs-sm); width: 100%; min-width: 0; color: var(--color-text-primary); }
+  .search input::placeholder { color: var(--color-text-tertiary); }
+
+  .scope-select {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    color: var(--color-text-primary);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+  }
+  .scope-select svg { width: 12px; height: 12px; color: var(--color-text-tertiary); }
+
+  .filter-row { display: flex; align-items: center; gap: 2px; }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+  }
+  .filter-chip:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); }
+  .filter-chip.is-active { background: color-mix(in srgb, var(--color-primary) 9%, transparent); color: var(--color-text-primary); font-weight: 500; }
+  .filter-chip .num { font-size: 11px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 20px;
+    padding: 2px 8px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 999px;
+    background: var(--color-raised);
+    color: var(--color-text-secondary);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .chip.is-soft { background: color-mix(in srgb, var(--chip-tone, var(--color-text-tertiary)) 10%, transparent); border-color: color-mix(in srgb, var(--chip-tone, var(--color-text-tertiary)) 30%, transparent); color: var(--chip-ink, var(--color-text-secondary)); }
+  .chip.is-outline { background: transparent; border-color: color-mix(in srgb, var(--chip-tone, var(--color-text-tertiary)) 45%, transparent); color: var(--chip-ink, var(--color-text-secondary)); }
+  .chip.tone-neutral { --chip-tone: var(--color-text-tertiary); --chip-ink: var(--color-text-secondary); }
+  .chip.tone-primary { --chip-tone: var(--color-primary); --chip-ink: var(--color-primary-strong); }
+  .chip.tone-info { --chip-tone: var(--color-primary); --chip-ink: var(--color-primary-strong); }
+  .chip.tone-success { --chip-tone: var(--color-success); --chip-ink: var(--color-success); }
+  .chip.tone-warning { --chip-tone: var(--color-warning); --chip-ink: var(--color-warning); }
+  .chip.tone-danger { --chip-tone: var(--color-error); --chip-ink: var(--color-error); }
+
+  /* ══════════════ 仓库分组 + 表格 ══════════════ */
+
+  .group { margin-bottom: 6px; }
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+  }
+  .group-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+  .group-title svg { width: 14px; height: 14px; color: var(--color-text-tertiary); }
+  .group-host { font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .group-head .spacer { flex: 1; }
+
+  .grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
+  .grid th {
+    position: sticky;
+    top: 0; z-index: 1;
+    padding: 4px 12px;
+    background: var(--color-fill);
+    color: var(--color-text-secondary);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    text-align: left;
+    line-height: 20px;
+  }
+  .grid th:first-child { border-top-left-radius: var(--radius-md); border-bottom-left-radius: var(--radius-md); }
+  .grid th:last-child { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+  .grid td {
+    height: 42px;
+    padding: 4px 12px;
+    background: var(--color-table);
+    color: var(--color-text-primary);
+    line-height: 20px;
+    border-top: 1px solid var(--color-border-light);
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid tbody tr:first-child td { border-top: 0; }
+  .grid tbody tr:hover td { background: var(--color-fill); }
+  .grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .skill-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .skill-name { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text-primary); white-space: nowrap; }
+  .skill-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .skill-path { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .cell-muted { font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .cell-warn { color: var(--color-primary-strong); font-weight: 500; }
+
+  .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+  .star { color: var(--color-text-tertiary); }
+  .star.is-on { color: var(--color-warning); }
+  .star:hover { color: var(--color-warning); }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-xs);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--color-text-tertiary);
+    white-space: nowrap;
+  }
+
+  /* ── ⋯ 弹出菜单 ── */
+  .menu-wrap { position: relative; }
+  .menu {
+    position: absolute;
+    right: 0; top: calc(100% + 4px);
+    z-index: 60;
+    min-width: 176px;
+    padding: 5px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-lg);
+    background: var(--color-raised);
+    box-shadow: var(--shadow-md);
+    display: none;
+  }
+  .menu.is-open { display: block; }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: var(--fs-sm);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .menu-item:hover { background: var(--color-fill); }
+  .menu-item svg { width: 14px; height: 14px; color: var(--color-text-tertiary); flex: none; }
+  .menu-sep { height: 1px; background: var(--color-border-light); margin: 4px 6px; }
+  .menu-item.is-danger { color: var(--color-error); }
+  .menu-item.is-danger svg { color: var(--color-error); }
+  .menu.is-left { right: auto; left: 0; }
+  .menu-item .mi-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .menu-item .mi-count { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+  .menu-row { display: flex; align-items: center; }
+  .menu-row .menu-item { flex: 1; width: auto; }
+  .menu-row.is-on .menu-item {
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+    color: var(--color-text-primary);
+    font-weight: 500;
+  }
+  .menu-row .rm {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--color-text-tertiary);
+    flex: none;
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+  }
+  .menu-row:hover .rm,
+  .menu-row .rm:focus-visible { opacity: 1; }
+  .menu-row .rm:hover { color: var(--color-error); background: var(--color-fill); }
+  .menu-row .rm svg { width: 12px; height: 12px; }
+
+  /* 添加文件夹对话框 */
+  .dialog-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(23, 42, 61, 0.16);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  .dialog-veil[hidden] { display: none; }
+  .dialog {
+    width: 540px;
+    max-width: calc(100% - 48px);
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-xl);
+    background: rgba(251, 253, 255, 0.97);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+  .dialog-head {
+    display: flex;
+    align-items: center;
+    height: 48px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--color-border-light);
+    font-size: var(--fs-base);
+    font-weight: 500;
+  }
+  .dialog-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+  .dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--color-border-light);
+  }
+  .field-row { display: flex; align-items: center; gap: 12px; }
+  .field-row > label { flex: 0 0 64px; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+  .dlg-seg { display: flex; gap: 4px; }
+  .dlg-seg button {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+  .dlg-seg button.is-on {
+    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+    color: var(--color-text-primary);
+  }
+  .dlg-note { margin: 0; font-size: var(--fs-xs); line-height: 1.6; color: var(--color-text-tertiary); }
+
+  /* ══════════════ 空态 / 提示 ══════════════ */
+
+  .hint-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+  }
+  .hint-bar svg { width: 14px; height: 14px; color: var(--color-warning); flex: none; }
+  .hint-bar .spacer { flex: 1; }
+
+  /* ══════════════ 收藏分类行 ══════════════ */
+
+  .cat-row { display: flex; align-items: center; gap: 2px; padding: 0 0 8px; }
+  .cat-row .filter-chip .num { color: var(--color-text-tertiary); }
+
+  /* ══════════════ 视图切换 ══════════════ */
+
+  .pane-view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .window[data-view="installed"] .pane-view[data-view-pane="installed"] { display: flex; }
+  .window[data-view="updates"] .pane-view[data-view-pane="updates"] { display: flex; }
+  .window[data-view="favorites"] .pane-view[data-view-pane="favorites"] { display: flex; }
+  .window[data-view="hot"] .pane-view[data-view-pane="hot"] { display: flex; }
+
+  /* ── 热门 / 精选 ── */
+  .hot-seg { display: flex; gap: 4px; }
+  .hot-seg button {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+  .hot-seg button.is-on {
+    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+    color: var(--color-text-primary);
+  }
+  .hot-toolbar { display: none; align-items: center; gap: 8px; }
+  .hot-pane { display: none; }
+  .hot-view[data-hotseg="weekly"] .hot-toolbar[data-hotseg="weekly"],
+  .hot-view[data-hotseg="curated"] .hot-toolbar[data-hotseg="curated"] { display: inline-flex; }
+  .hot-view[data-hotseg="weekly"] .hot-pane[data-hotseg="weekly"],
+  .hot-view[data-hotseg="curated"] .hot-pane[data-hotseg="curated"] { display: block; }
+  .list-note { margin: 0 0 10px; font-size: var(--fs-xs); line-height: 1.6; color: var(--color-text-tertiary); }
+  .hot-list { display: flex; flex-direction: column; gap: 2px; }
+  .hot-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    transition: background var(--duration-fast) var(--ease-out);
+  }
+  .hot-row:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); }
+  .rank {
+    flex: none;
+    width: 18px;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+  .curated-mark { flex: none; width: 18px; height: 18px; color: var(--color-text-tertiary); }
+  .hot-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .hot-main .skill-name { font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; }
+  .hot-main .skill-desc { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .hot-meta { flex: none; font-size: var(--fs-xs); color: var(--color-text-tertiary); white-space: nowrap; }
+  .hot-meta .stars { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .hot-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .split-btn { display: inline-flex; align-items: stretch; }
+  .split-btn .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split-caret {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--color-primary-strong);
+    border-left: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+    background: var(--color-primary-strong);
+    color: #fff;
+    cursor: pointer;
+  }
+  .split-caret svg { width: 12px; height: 12px; }
+
+  /* ── 发现（榜单） ── */
+  .rank-tabs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rank-tabs::-webkit-scrollbar { display: none; }
+  .rank-tab {
+    height: 26px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    flex: none;
+  }
+  .rank-tab:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); }
+  .rank-tab.is-on { background: color-mix(in srgb, var(--color-primary) 9%, transparent); color: var(--color-text-primary); font-weight: 500; }
+
+  .rank-pane { display: none; }
+  .rank-view[data-rank="overall"] .rank-pane[data-rank="overall"],
+  .rank-view[data-rank="installs"] .rank-pane[data-rank="installs"],
+  .rank-view[data-rank="trending"] .rank-pane[data-rank="trending"],
+  .rank-view[data-rank="discussed"] .rank-pane[data-rank="discussed"],
+  .rank-view[data-rank="active"] .rank-pane[data-rank="active"],
+  .rank-view[data-rank="official"] .rank-pane[data-rank="official"],
+  .rank-view[data-rank="rising"] .rank-pane[data-rank="rising"],
+  .rank-view[data-rank="repos"] .rank-pane[data-rank="repos"],
+  .rank-view[data-rank="vendors"] .rank-pane[data-rank="vendors"],
+  .rank-view[data-rank="curated"] .rank-pane[data-rank="curated"] { display: block; }
+
+  .rank-list { display: flex; flex-direction: column; gap: 2px; }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    transition: background var(--duration-fast) var(--ease-out);
+  }
+  .rank-row:hover { background: color-mix(in srgb, var(--color-primary) 7%, transparent); }
+  .rank { flex: none; width: 22px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+  .trend { flex: none; width: 28px; text-align: left; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  .trend-same { color: var(--color-text-tertiary); }
+  .trend-up { color: var(--color-success); }
+  .trend-down { color: var(--color-error); }
+  .rank-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .rank-main .skill-name { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; }
+  .rank-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .rank-install { flex: none; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rank-name-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .rank-name-cell .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text-primary); }
+  .rank-name-cell .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+  .cover { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  .rank-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .rank-empty { padding: 44px 0; text-align: center; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+
+  .discover-split { display: flex; align-items: flex-start; gap: 16px; }
+  .discover-main { flex: 1; min-width: 0; }
+  .discover-inspector {
+    position: sticky;
+    top: 0;
+    flex: 0 0 320px;
+    width: 320px;
+    padding: 14px;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-md);
+    background: var(--color-fill-soft);
+  }
+  .ins-head { display: flex; align-items: center; gap: 8px; }
+  .ins-name { font-size: var(--fs-lg); font-weight: 500; }
+  .ins-author { margin-top: 4px; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+  .ins-desc { margin: 10px 0 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--color-text-secondary); }
+  .ins-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ins-metrics { display: flex; flex-direction: column; margin-top: 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-sm); overflow: hidden; }
+  .ins-kv { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; font-size: var(--fs-sm); background: var(--color-raised); }
+  .ins-kv + .ins-kv { border-top: 1px solid var(--color-border-light); }
+  .ins-kv span { color: var(--color-text-secondary); }
+  .ins-kv b { font-weight: 500; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+  .ins-kv b .up { color: var(--color-success); }
+  .ins-kv b .down { color: var(--color-error); }
+  .ins-actions { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+
+  /* ══════════════ 评审条（窗口外，不属于 app） ══════════════ */
+
+  .review {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 0 0 52px;
+    height: 52px;
+    padding: 0 16px;
+    background: rgba(22, 30, 41, 0.96);
+    color: #d5dee8;
+    font-size: 12px;
+    user-select: none;
+    position: relative;
+    z-index: 80;
+  }
+  .review .ttl { font-weight: 500; color: #eaf1f8; white-space: nowrap; }
+  .review .sub { font-size: 11px; color: #8b9aab; white-space: nowrap; }
+  .review-spacer { flex: 1; }
+  .review .seg { display: flex; padding: 2px; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; background: rgba(255,255,255,0.04); }
+  .review .seg button {
+    height: 24px; padding: 0 12px;
+    border: 0; border-radius: 7px;
+    background: transparent; color: #a7b4c3; font-size: 11.5px;
+  }
+  .review .seg button:hover { color: #fff; }
+  .review .seg button.is-on { background: #2c3848; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+
+  .window-caption {
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 40px);
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: rgba(22, 30, 41, 0.82);
+    color: #cfd9e4;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 5;
+  }
+
+  /* ══════════════ 图标 ══════════════ */
+  svg.ic { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  svg.ic.filled { fill: currentColor; stroke: none; }
+</style>
+</head>
+<body>
+
+<div class="review">
+  <span class="ttl">技能管理 · 重新设计</span>
+  <span class="sub">6 页签 → 4 视图 + ⋯ 菜单；作用域 = 文件夹列表；新增「发现」榜单</span>
+  <span class="review-spacer"></span>
+  <div class="seg" role="group" aria-label="视图切换">
+    <button class="is-on" data-view-btn="installed" onclick="setView('installed')">技能库</button>
+    <button data-view-btn="updates" onclick="setView('updates')">更新</button>
+    <button data-view-btn="favorites" onclick="setView('favorites')">收藏</button>
+    <button data-view-btn="hot" onclick="setView('hot')">发现</button>
+  </div>
+</div>
+
+<div class="desktop">
+  <div class="stage-area">
+    <div class="window" id="appWindow" data-view="installed">
+      <div class="lights"><i class="l-close"></i><i class="l-min"></i><i class="l-zoom"></i></div>
+
+      <div class="shell">
+        <!-- 标题栏：透明，无下边线，右上角无按钮 -->
+        <div class="topbar">
+          <button class="tool-chip" type="button">
+            <span class="tile">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2V8.2Z"/><path d="M3.3 8.4 12 13.5l8.7-5.1"/><path d="M12 13.5V21"/></svg>
+            </span>
+            <span class="chip-name">技能管理</span>
+            <svg class="ic chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <span class="topbar-desc">给本机 skill 做一个包管理器 + 收藏夹</span>
+          <span class="grow"></span>
+        </div>
+
+        <div class="body">
+          <!-- 左轨 48px：透明、无右缘线 -->
+          <nav class="rail" aria-label="导航">
+            <button class="rail-btn" type="button" aria-label="首页">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            </button>
+            <div class="rail-divider"></div>
+            <button class="rail-btn is-on" type="button" aria-label="技能管理">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2V8.2Z"/><path d="M3.3 8.4 12 13.5l8.7-5.1"/><path d="M12 13.5V21"/></svg>
+            </button>
+            <button class="rail-btn" type="button" aria-label="拦截器">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 6h14"/><path d="M5 12h14"/><path d="M5 18h14"/></svg>
+              <span class="run-dot"></span>
+            </button>
+            <div class="rail-grow"></div>
+            <button class="rail-btn" type="button" aria-label="搜索工具">
+              <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+            </button>
+            <button class="rail-btn" type="button" aria-label="设置">
+              <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg>
+            </button>
+          </nav>
+
+          <div class="stage">
+            <section class="surface">
+              <!-- 竖脊：3 个视图 -->
+              <nav class="spine" role="tablist" aria-label="视图">
+                <button class="spine-tab is-on" data-spine="installed" type="button" onclick="setView('installed')">
+                  <span class="cap">技能库</span><span class="badge">10</span>
+                </button>
+                <button class="spine-tab" data-spine="updates" type="button" onclick="setView('updates')">
+                  <span class="cap">更新</span><span class="badge">2</span>
+                </button>
+                <button class="spine-tab" data-spine="favorites" type="button" onclick="setView('favorites')">
+                  <span class="cap">收藏</span><span class="badge">3</span>
+                </button>
+                <button class="spine-tab" data-spine="hot" type="button" onclick="setView('hot')">
+                  <span class="cap">发现</span>
+                </button>
+                <div class="spine-grow"></div>
+                <span class="spine-grip" aria-hidden="true"></span>
+              </nav>
+
+              <div class="pane">
+                <!-- ═══════════ 技能库 ═══════════ -->
+                <div class="pane-view" data-view-pane="installed">
+                  <div class="pane-bar">
+                    <label class="search" style="width: 224px">
+                      <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+                      <input type="text" placeholder="搜索技能、仓库或路径" />
+                    </label>
+
+                    <div class="menu-wrap">
+                      <button class="scope-select" type="button" onclick="toggleMenu('scopeMenu')">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/></svg>
+                        <span>全局（10）</span>
+                        <svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      <div class="menu is-left" id="scopeMenu">
+                        <div class="menu-row is-on">
+                          <button class="menu-item" type="button">
+                            <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/></svg>
+                            <span class="mi-label">全局</span>
+                            <span class="mi-count">10</span>
+                          </button>
+                        </div>
+                        <div class="menu-row">
+                          <button class="menu-item" type="button" title="双击改名">
+                            <svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+                            <span class="mi-label">everydaytool</span>
+                            <span class="mi-count">6</span>
+                          </button>
+                          <button class="rm" type="button" aria-label="移除 everydaytool"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                        </div>
+                        <div class="menu-row">
+                          <button class="menu-item" type="button" title="双击改名">
+                            <svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                            <span class="mi-label">skill-pack</span>
+                            <span class="mi-count">3</span>
+                          </button>
+                          <button class="rm" type="button" aria-label="移除 skill-pack"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                        </div>
+                        <div class="menu-sep"></div>
+                        <button class="menu-item" type="button" onclick="openAddFolder()">
+                          <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                          <span class="mi-label">添加文件夹…</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="filter-row" role="group" aria-label="状态筛选">
+                      <button class="filter-chip is-active" type="button">全部 <span class="num">10</span></button>
+                      <button class="filter-chip" type="button">待更新 <span class="num">2</span></button>
+                      <button class="filter-chip" type="button">失效 <span class="num">1</span></button>
+                      <button class="filter-chip" type="button">未托管 <span class="num">2</span></button>
+                      <button class="filter-chip" type="button">已禁用 <span class="num">1</span></button>
+                    </div>
+
+                    <span class="spacer"></span>
+
+                    <button class="icon-btn" type="button" aria-label="重新扫描" title="重新扫描">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                    </button>
+
+                    <div class="menu-wrap">
+                      <button class="icon-btn" type="button" aria-label="更多" title="更多" onclick="toggleMenu('toolMore')">
+                        <svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+                      </button>
+                      <div class="menu is-open" id="toolMore">
+                        <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/></svg>预设</button>
+                        <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/></svg>已移除</button>
+                        <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>项目</button>
+                        <div class="menu-sep"></div>
+                        <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16l-1.5 13h-13L4 7Z"/><path d="M9 7V4h6v3"/></svg>回收站</button>
+                        <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>设置</button>
+                      </div>
+                    </div>
+
+                    <button class="btn is-primary" type="button">安装技能</button>
+                  </div>
+
+                  <div class="scroll">
+                    <div class="hint-bar">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M12 13v8"/><path d="M2 12l10 5 10-5"/></svg>
+                      <span>未托管技能默认只读：可预览、收藏、删除与接管，接管并绑定来源后才参与更新。</span>
+                      <span class="spacer"></span>
+                    </div>
+
+                    <!-- 仓库组 1 -->
+                    <section class="group">
+                      <header class="group-head">
+                        <button class="group-title" type="button">
+                          <svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                          <span>mattpocock/skills</span>
+                        </button>
+                        <span class="group-host">github.com</span>
+                        <span class="chip is-outline tone-neutral">4/16 已选</span>
+                        <span class="chip is-soft tone-primary">1 待更新</span>
+                        <span class="chip is-soft tone-warning">1 失效</span>
+                        <span class="spacer"></span>
+                        <button class="btn" type="button">管理技能</button>
+                      </header>
+
+                      <table class="grid">
+                        <colgroup><col style="width: 52%" /><col style="width: 120px" /><col style="width: 92px" /></colgroup>
+                        <thead>
+                          <tr><th>技能</th><th>状态</th><th style="text-align:right">操作</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">grilling</span><span class="skill-desc">方案评审前先拷问一轮</span></div></td>
+                            <td><span class="chip is-soft tone-success">已同步</span></td>
+                            <td>
+                              <div class="row-actions">
+                                <button class="icon-btn star is-on" type="button" aria-label="取消收藏"><svg class="ic filled" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button>
+                                <button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+                              </div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">tdd</span><span class="skill-desc">测试先行：red-green-refactor</span></div></td>
+                            <td><span class="chip is-soft tone-primary">可更新</span></td>
+                            <td>
+                              <div class="row-actions">
+                                <button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button>
+                                <button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+                              </div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">code-review</span><span class="skill-desc">按规范与 spec 双轴审查改动</span></div></td>
+                            <td><span class="chip is-soft tone-success">已同步</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">diagnosing-bugs</span><span class="skill-desc">对疑难 bug 走诊断循环</span></div></td>
+                            <td><span class="chip is-soft tone-warning">上游已删</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </section>
+
+                    <!-- 仓库组 2 -->
+                    <section class="group">
+                      <header class="group-head">
+                        <button class="group-title" type="button">
+                          <svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                          <span>everydaytool/standards</span>
+                        </button>
+                        <span class="group-host">github.com</span>
+                        <span class="chip is-outline tone-neutral">4/8 已选</span>
+                        <span class="spacer"></span>
+                        <button class="btn" type="button">管理技能</button>
+                      </header>
+
+                      <table class="grid">
+                        <colgroup><col style="width: 52%" /><col style="width: 120px" /><col style="width: 92px" /></colgroup>
+                        <thead>
+                          <tr><th>技能</th><th>状态</th><th style="text-align:right">操作</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">writing-for-agents</span><span class="skill-desc">给 agent 写文档与技能</span></div></td>
+                            <td><span class="chip is-soft tone-success">已同步</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">office</span><span class="skill-desc">生成与编辑 Office 文件</span></div></td>
+                            <td><span class="chip is-soft tone-success">已同步</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">git-guardrails-claude-code</span><span class="skill-desc">阻断危险 git 操作</span></div></td>
+                            <td><span class="chip is-soft tone-warning">本地已改</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">prototype</span><span class="skill-desc">搭一次性原型验证设计</span></div></td>
+                            <td><span class="chip is-soft tone-neutral">已禁用</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </section>
+
+                    <!-- 未托管组 -->
+                    <section class="group">
+                      <header class="group-head">
+                        <span class="group-title" style="cursor: default">
+                          <svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                          <span>未托管</span>
+                        </span>
+                        <span class="chip is-outline tone-neutral">来源未知 · 只读</span>
+                        <span class="spacer"></span>
+                        <span class="group-host">2 个</span>
+                      </header>
+
+                      <table class="grid">
+                        <colgroup><col style="width: 52%" /><col style="width: 120px" /><col style="width: 92px" /></colgroup>
+                        <thead>
+                          <tr><th>技能</th><th>状态</th><th style="text-align:right">操作</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">vueuse-functions</span><span class="tag">链接</span><span class="skill-desc">链接到 ~/work/skills-pack/skills/vueuse-functions</span></div></td>
+                            <td><span class="chip is-soft tone-info">链接</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">setup-pre-commit</span><span class="skill-desc">给仓库加 Husky + lint-staged 钩子</span></div></td>
+                            <td><span class="chip is-soft tone-neutral">未托管</span></td>
+                            <td><div class="row-actions"><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button></div></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </section>
+                  </div>
+                </div>
+
+                <!-- ═══════════ 更新 ═══════════ -->
+                <div class="pane-view" data-view-pane="updates">
+                  <div class="pane-bar">
+                    <button class="btn is-primary" type="button">检查全部更新</button>
+                    <span class="pane-meta">上次检查 12-05 21:04</span>
+                    <span class="spacer"></span>
+                    <span class="pane-meta">2 个仓库有变化</span>
+                  </div>
+                  <div class="scroll">
+                    <table class="grid">
+                      <colgroup>
+                        <col style="width: 26%" /><col style="width: 90px" /><col style="width: 90px" />
+                        <col style="width: 80px" /><col style="width: 80px" /><col style="width: 150px" /><col style="width: 92px" />
+                      </colgroup>
+                      <thead>
+                        <tr><th>仓库</th><th>作用域</th><th class="num">已选/可用</th><th class="num">可更新</th><th class="num">已移除</th><th>上次检查</th><th style="text-align:right">操作</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><div class="skill-cell"><span class="skill-name">mattpocock/skills</span><span class="skill-desc">github.com</span></div></td>
+                          <td><span class="cell-muted">全局</span></td>
+                          <td class="num">4/16</td>
+                          <td class="num"><span class="cell-warn">1</span></td>
+                          <td class="num"><span class="cell-warn">1</span></td>
+                          <td><span class="cell-muted">12-05 21:04</span></td>
+                          <td><div class="row-actions"><button class="btn" type="button">更新…</button></div></td>
+                        </tr>
+                        <tr>
+                          <td><div class="skill-cell"><span class="skill-name">everydaytool/standards</span><span class="skill-desc">github.com</span></div></td>
+                          <td><span class="cell-muted">全局</span></td>
+                          <td class="num">4/8</td>
+                          <td class="num"><span class="cell-warn">1</span></td>
+                          <td class="num">0</td>
+                          <td><span class="cell-muted">12-05 21:04</span></td>
+                          <td><div class="row-actions"><button class="btn" type="button">更新…</button></div></td>
+                        </tr>
+                        <tr>
+                          <td><div class="skill-cell"><span class="skill-name">company/shared-skills</span><span class="skill-desc">git.example.internal</span></div></td>
+                          <td><span class="cell-muted">everydaytool</span></td>
+                          <td class="num">6/9</td>
+                          <td class="num">0</td>
+                          <td class="num">0</td>
+                          <td><span class="cell-muted">12-04 10:12</span></td>
+                          <td><div class="row-actions"><button class="btn" type="button">更新…</button></div></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- ═══════════ 收藏 ═══════════ -->
+                <div class="pane-view" data-view-pane="favorites">
+                  <div class="pane-bar">
+                    <span class="pane-meta" style="font-weight:500; color:var(--color-text-primary)">收藏</span>
+                    <span class="pane-meta">3 个 · 跨全局与项目</span>
+                    <span class="spacer"></span>
+                    <button class="btn" type="button">新建分类</button>
+                  </div>
+                  <div class="pane-body" style="display:flex; flex-direction:column">
+                    <div class="cat-row" style="padding: 8px 14px 0">
+                      <button class="filter-chip is-active" type="button">全部 <span class="num">3</span></button>
+                      <button class="filter-chip" type="button">开发规范 <span class="num">2</span></button>
+                      <button class="filter-chip" type="button">UI / 设计 <span class="num">1</span></button>
+                      <button class="filter-chip" type="button">未分类 <span class="num">0</span></button>
+                    </div>
+                    <div class="scroll">
+                      <table class="grid">
+                        <colgroup>
+                          <col style="width: 30%" /><col style="width: 130px" /><col style="width: 92px" />
+                          <col style="width: 26%" /><col style="width: 210px" />
+                        </colgroup>
+                        <thead>
+                          <tr><th>技能</th><th>分类</th><th>状态</th><th>来源</th><th style="text-align:right">操作</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">grilling</span></div></td>
+                            <td><span class="chip is-outline tone-neutral">开发规范</span></td>
+                            <td><span class="chip is-soft tone-success">已安装</span></td>
+                            <td><span class="cell-muted">mattpocock/skills</span></td>
+                            <td><div class="row-actions"><button class="btn is-text" type="button">备注</button><button class="btn" type="button">安装到全局</button><button class="icon-btn star is-on" type="button" aria-label="取消收藏"><svg class="ic filled" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">tdd</span></div></td>
+                            <td><span class="chip is-outline tone-neutral">开发规范</span></td>
+                            <td><span class="chip is-outline tone-neutral">未安装</span></td>
+                            <td><span class="cell-muted">mattpocock/skills</span></td>
+                            <td><div class="row-actions"><button class="btn is-text" type="button">备注</button><button class="btn" type="button">安装到全局</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td>
+                          </tr>
+                          <tr>
+                            <td><div class="skill-cell"><span class="skill-name">impeccable</span></div></td>
+                            <td><span class="chip is-outline tone-neutral">UI / 设计</span></td>
+                            <td><span class="chip is-soft tone-success">已安装</span></td>
+                            <td><span class="cell-muted">本地 · impeccable</span></td>
+                            <td><div class="row-actions"><button class="btn is-text" type="button">备注</button><button class="btn" type="button">安装到全局</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- ═══════════ 发现（榜单） ═══════════ -->
+                <div class="pane-view rank-view" data-view-pane="hot" data-rank="overall" id="rankView">
+                  <div class="pane-bar">
+                    <div class="rank-tabs" role="tablist" aria-label="榜单">
+                      <button class="rank-tab is-on" data-rank-tab="overall" type="button" onclick="setRank('overall')">综合 100</button>
+                      <button class="rank-tab" data-rank-tab="installs" type="button" onclick="setRank('installs')">安装量</button>
+                      <button class="rank-tab" data-rank-tab="trending" type="button" onclick="setRank('trending')">本周趋势</button>
+                      <button class="rank-tab" data-rank-tab="discussed" type="button" onclick="setRank('discussed')">社区热度</button>
+                      <button class="rank-tab" data-rank-tab="active" type="button" onclick="setRank('active')">维护活跃</button>
+                      <button class="rank-tab" data-rank-tab="official" type="button" onclick="setRank('official')">官方</button>
+                      <button class="rank-tab" data-rank-tab="rising" type="button" onclick="setRank('rising')">新星</button>
+                      <button class="rank-tab" data-rank-tab="repos" type="button" onclick="setRank('repos')">热门仓库</button>
+                      <button class="rank-tab" data-rank-tab="vendors" type="button" onclick="setRank('vendors')">发布者</button>
+                      <button class="rank-tab" data-rank-tab="curated" type="button" onclick="setRank('curated')">精选</button>
+                    </div>
+                    <span class="pane-meta">数据取自 linkly.ai</span>
+                    <button class="icon-btn" type="button" aria-label="刷新" title="刷新">
+                      <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                    </button>
+                  </div>
+
+                  <div class="scroll">
+                    <div class="rank-pane" data-rank="overall">
+                      <div class="discover-split">
+                        <div class="discover-main">
+                          <p class="list-note">综合 100 · 汇总 7 个来源、每日分析 10,000+ 个 skills。数据取自 linkly.ai，接入后替换为真实榜单。</p>
+                          <table class="grid">
+                            <colgroup><col style="width:40px" /><col style="width:26%" /><col style="width:20%" /><col style="width:12%" /><col style="width:10%" /><col style="width:48px" /><col style="width:100px" /></colgroup>
+                            <thead><tr><th>#</th><th>技能</th><th>发布方 · 平台</th><th class="num">安装量</th><th class="num">WIS</th><th>覆盖</th><th style="text-align:right">操作</th></tr></thead>
+                            <tbody>
+                              <tr>
+                                <td class="num">1</td>
+                                <td><div class="rank-name-cell"><span class="nm">agent-browser</span><span class="sub">vercel-labs · skills.sh</span></div></td>
+                                <td>vercel-labs</td>
+                                <td class="num">187万</td>
+                                <td class="num">77.4</td>
+                                <td><span class="cover" title="C = 一个平台">C</span></td>
+                                <td><div class="row-actions">
+                                  <div class="menu-wrap">
+                                    <div class="split-btn">
+                                      <button class="btn is-primary" type="button">安装</button>
+                                      <button class="split-caret" type="button" aria-label="选择安装目标" title="选择安装目标" onclick="toggleMenu('installTargetMenu')"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                                    </div>
+                                    <div class="menu is-open" id="installTargetMenu">
+                                      <button class="menu-item is-on" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/></svg><span class="mi-label">全局</span></button>
+                                      <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span class="mi-label">everydaytool</span></button>
+                                      <button class="menu-item" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg><span class="mi-label">skill-pack</span></button>
+                                      <div class="menu-sep"></div>
+                                      <button class="menu-item" type="button" onclick="openAddFolder()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="mi-label">添加文件夹…</span></button>
+                                    </div>
+                                  </div>
+                                  <button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button>
+                                </div></td>
+                              </tr>
+                              <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">find-skills</span><span class="sub">vercel-labs/skills</span></div></td><td>vercel-labs</td><td class="num">468万</td><td class="num">72.6</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                              <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">frontend-design</span><span class="sub">anthropics/skills</span></div></td><td>anthropics</td><td class="num">121万</td><td class="num">70.8</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                              <tr><td class="num">4</td><td><div class="rank-name-cell"><span class="nm">grill-me</span><span class="sub">mattpocock/skills</span></div></td><td>mattpocock</td><td class="num">166万</td><td class="num">68.8</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <aside class="discover-inspector">
+                          <div class="ins-head">
+                            <span class="ins-name">agent-browser</span>
+                            <span class="chip is-soft tone-info">skills.sh</span>
+                          </div>
+                          <div class="ins-author">vercel-labs</div>
+                          <p class="ins-desc">用浏览器执行任务的 Agent 技能：打开页面、点击、填表、抓取与验证，把「看网页」变成可编排的步骤，输出可运行、可验证的结果。</p>
+                          <div class="ins-tags">
+                            <span class="chip is-outline tone-neutral">浏览器</span>
+                            <span class="chip is-outline tone-info">skills.sh</span>
+                          </div>
+                          <div class="ins-metrics">
+                            <div class="ins-kv"><span>累计下载</span><b>186.8万</b></div>
+                            <div class="ins-kv"><span>最近一周新增</span><b><span class="up">12.0万 ▲7.5%</span></b></div>
+                            <div class="ins-kv"><span>Best 100 名次</span><b>#1 <span class="trend-same">—</span></b></div>
+                            <div class="ins-kv"><span>在 Best 100 天数</span><b>58</b></div>
+                            <div class="ins-kv"><span>共收录</span><b>58 天</b></div>
+                            <div class="ins-kv"><span>近 30 天日均下载</span><b>4,007</b></div>
+                          </div>
+                          <div class="ins-actions">
+                            <div class="split-btn"><button class="btn is-primary" type="button">安装</button><button class="split-caret" type="button" aria-label="选择安装目标" title="选择安装目标"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+                            <button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button>
+                          </div>
+                        </aside>
+                      </div>
+                    </div>
+
+                    <div class="rank-pane" data-rank="installs">
+                      <p class="list-note">安装量 · 跨平台原始流行度排名。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:26%" /><col style="width:22%" /><col style="width:12%" /><col style="width:12%" /><col style="width:12%" /><col style="width:48px" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>发布方 · 平台</th><th class="num">skills.sh</th><th class="num">ClawHub</th><th class="num">SkillHub</th><th>覆盖</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">dev-god</span><span class="sub">阿客（北京）科技 · SkillHub CN</span></div></td><td>阿客（北京）科技有限公司</td><td class="num">—</td><td class="num">—</td><td class="num">1256万</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">find-skills</span><span class="sub">vercel-labs · skills.sh</span></div></td><td>vercel-labs</td><td class="num">468万</td><td class="num">—</td><td class="num">—</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">multi-search-engine</span><span class="sub">成都智创未来教育 · SkillHub CN</span></div></td><td>成都智创未来教育</td><td class="num">—</td><td class="num">—</td><td class="num">1149万</td><td><span class="cover" title="C = 一个平台">C</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="trending">
+                      <p class="list-note">本周趋势 · 本周上升量最大的技能。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:30%" /><col style="width:20%" /><col style="width:14%" /><col style="width:14%" /><col style="width:12%" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>发布方</th><th class="num">本周</th><th class="num">上周</th><th class="num">变化</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">ai-video-generation</span><span class="sub">beltsh/superpowers</span></div></td><td>beltsh</td><td class="num">200,425</td><td class="num">152,657</td><td class="num"><span class="trend-up">+31.3%</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">design-mobile-apps</span><span class="sub">designed-by-ai/skills</span></div></td><td>designed-by-ai</td><td class="num">134,993</td><td class="num">138,427</td><td class="num"><span class="trend-down">-2.5%</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">agent-browser</span><span class="sub">vercel-labs/agent-browser</span></div></td><td>vercel-labs</td><td class="num">120,000</td><td class="num">111,582</td><td class="num"><span class="trend-up">+7.5%</span></td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="discussed">
+                      <p class="list-note">社区热度 · 7 天内在 X / Hacker News / Bluesky / GitHub 的提及量。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:30%" /><col style="width:14%" /><col style="width:9%" /><col style="width:9%" /><col style="width:10%" /><col style="width:10%" /><col style="width:10%" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>平台</th><th class="num">X</th><th class="num">HN</th><th class="num">Bluesky</th><th class="num">GitHub</th><th class="num">互动</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">grill-me</span><span class="sub">mattpocock/skills</span></div></td><td>skills.sh</td><td class="num">10</td><td class="num">1</td><td class="num">13</td><td class="num">26</td><td class="num">53</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">agent-browser</span><span class="sub">vercel-labs/agent-browser</span></div></td><td>skills.sh</td><td class="num">16</td><td class="num">0</td><td class="num">16</td><td class="num">29</td><td class="num">38</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">code-review</span><span class="sub">mattpocock/skills</span></div></td><td>skills.sh</td><td class="num">—</td><td class="num">18</td><td class="num">319</td><td class="num">243</td><td class="num">—</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="active">
+                      <p class="list-note">维护活跃 · 仍在持续发版更新的技能（发布时间按 45 天半衰期计权）。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:34%" /><col style="width:16%" /><col style="width:14%" /><col style="width:16%" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>最近发版</th><th class="num">版本数</th><th class="num">下载量</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">api-gateway</span><span class="sub">byungkyu/skills · ClawHub</span></div></td><td>2026-12-05</td><td class="num">219</td><td class="num">89,552</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">ai-insurance-advisor</span><span class="sub">ClawHub</span></div></td><td>2026-12-04</td><td class="num">349</td><td class="num">11,814</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">insurance-advisor-china</span><span class="sub">ClawHub</span></div></td><td>2026-12-04</td><td class="num">334</td><td class="num">11,662</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="official">
+                      <p class="list-note">官方 · 认证发布者的技能榜单。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:30%" /><col style="width:24%" /><col style="width:14%" /><col style="width:14%" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>发布方</th><th>认证方</th><th class="num">安装量</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">dev-god</span><span class="sub">阿客（北京）科技</span></div></td><td>阿客（北京）科技有限公司</td><td>skillhub</td><td class="num">1256万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">find-skills</span><span class="sub">vercel-labs/skills</span></div></td><td>vercel-labs</td><td>skills.sh</td><td class="num">468万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">multi-search-engine</span><span class="sub">成都智创未来教育</span></div></td><td>成都智创未来教育</td><td>skillhub</td><td class="num">1149万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="rising">
+                      <p class="list-note">新星 · 30 天内出现的热门技能。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:32%" /><col style="width:24%" /><col style="width:14%" /><col style="width:14%" /><col style="width:96px" /></colgroup>
+                        <thead><tr><th>#</th><th>技能</th><th>发布方 · 平台</th><th>首次出现</th><th class="num">安装量</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">software-expert</span><span class="sub">SkillHub CN</span></div></td><td>—</td><td>7d</td><td class="num">726万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">training-material-generator-userhgp</span><span class="sub">SkillHub CN</span></div></td><td>—</td><td>15d</td><td class="num">502万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">cic</span><span class="sub">成都国信公链科技 · SkillHub CN</span></div></td><td>成都国信公链科技有限公司</td><td>19d</td><td class="num">232万</td><td><div class="row-actions"><button class="btn is-primary" type="button">安装</button><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="repos">
+                      <p class="list-note">热门仓库 · 按 GitHub star 排序。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:28%" /><col style="width:14%" /><col style="width:12%" /><col style="width:14%" /><col style="width:10%" /><col style="width:16%" /><col style="width:72px" /></colgroup>
+                        <thead><tr><th>#</th><th>仓库</th><th class="num">Star</th><th class="num">今日</th><th>最近推送</th><th class="num">在榜</th><th>标签</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">mattpocock/skills</span><span class="sub">github.com</span></div></td><td class="num">339,530</td><td class="num"><span class="trend-up">+908</span></td><td>2026-12-04</td><td class="num">55</td><td class="cell-muted">—</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">obra/superpowers</span><span class="sub">github.com</span></div></td><td class="num">332,834</td><td class="num"><span class="trend-up">+580</span></td><td>2026-11-28</td><td class="num">15</td><td class="cell-muted">ai · brainstorming · coding</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">anthropics/skills</span><span class="sub">github.com</span></div></td><td class="num">204,403</td><td class="num"><span class="trend-up">+367</span></td><td>2026-12-04</td><td class="num">18</td><td class="cell-muted">agent-skills</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="vendors">
+                      <p class="list-note">发布者 · 按发布者的技能下载总量排名。数据取自 linkly.ai。</p>
+                      <table class="grid">
+                        <colgroup><col style="width:40px" /><col style="width:26%" /><col style="width:14%" /><col style="width:12%" /><col style="width:12%" /><col style="width:16%" /><col style="width:72px" /></colgroup>
+                        <thead><tr><th>#</th><th>发布者</th><th>平台</th><th class="num">发布数</th><th class="num">已追踪</th><th class="num">安装总量</th><th style="text-align:right">操作</th></tr></thead>
+                        <tbody>
+                          <tr><td class="num">1</td><td><div class="rank-name-cell"><span class="nm">microsoft</span><span class="sub">skills.sh</span></div></td><td>skills.sh</td><td class="num">582</td><td class="num">582</td><td class="num">710万</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                          <tr><td class="num">2</td><td><div class="rank-name-cell"><span class="nm">vercel-labs</span><span class="sub">skills.sh</span></div></td><td>skills.sh</td><td class="num">252</td><td class="num">252</td><td class="num">319万</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                          <tr><td class="num">3</td><td><div class="rank-name-cell"><span class="nm">github</span><span class="sub">skills.sh</span></div></td><td>skills.sh</td><td class="num">406</td><td class="num">406</td><td class="num">200万</td><td><div class="row-actions"><button class="btn" type="button">查看</button></div></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="rank-pane" data-rank="curated">
+                      <p class="list-note">精选清单保存在本地，可自行增删；与榜单无关。</p>
+                      <div class="rank-list">
+                        <div class="rank-row">
+                          <svg class="ic curated-mark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg>
+                          <div class="rank-main"><span class="skill-name">impeccable</span><span class="rank-sub">把 UI 做出作品感</span></div>
+                          <div class="rank-actions">
+                            <div class="split-btn"><button class="btn is-primary" type="button">安装</button><button class="split-caret" type="button" aria-label="选择安装目标" title="选择安装目标"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+                            <button class="icon-btn star is-on" type="button" aria-label="取消收藏"><svg class="ic filled" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button>
+                            <button class="icon-btn" type="button" aria-label="移出精选" title="移出精选"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                          </div>
+                        </div>
+                        <div class="rank-row">
+                          <svg class="ic curated-mark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg>
+                          <div class="rank-main"><span class="skill-name">writing-for-agents</span><span class="rank-sub">给 agent 写文档与技能</span></div>
+                          <div class="rank-actions"><div class="split-btn"><button class="btn is-primary" type="button">安装</button><button class="split-caret" type="button" aria-label="选择安装目标" title="选择安装目标"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button></div><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="移出精选" title="移出精选"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+                        </div>
+                        <div class="rank-row">
+                          <svg class="ic curated-mark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg>
+                          <div class="rank-main"><span class="skill-name">office</span><span class="rank-sub">生成与编辑 Office 文件</span></div>
+                          <div class="rank-actions"><div class="split-btn"><button class="btn is-primary" type="button">安装</button><button class="split-caret" type="button" aria-label="选择安装目标" title="选择安装目标"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button></div><button class="icon-btn star" type="button" aria-label="收藏"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.6Z"/></svg></button><button class="icon-btn" type="button" aria-label="移出精选" title="移出精选"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-veil" id="addFolderDialog" hidden onclick="if(event.target===this) closeAddFolder()">
+        <div class="dialog" role="dialog" aria-modal="true" aria-label="添加文件夹">
+          <div class="dialog-head">添加文件夹</div>
+          <div class="dialog-body">
+            <div class="field-row">
+              <label>目录</label>
+              <label class="search" style="flex:1">
+                <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+                <input type="text" placeholder="选择或输入技能根目录路径" />
+              </label>
+              <button class="btn" type="button">选择目录…</button>
+            </div>
+            <div class="field-row">
+              <label>方式</label>
+              <div class="dlg-seg">
+                <button class="is-on" type="button">作为技能根目录</button>
+                <button type="button">作为项目（扫 .agents/skills）</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>名称</label>
+              <label class="search" style="flex:1">
+                <input type="text" placeholder="默认取目录名" />
+              </label>
+            </div>
+            <p class="dlg-note">加入后，该目录里的技能会以「未托管 · 只读」出现在技能库；可预览、收藏、删除与接管，接管并绑定来源后才参与更新。</p>
+          </div>
+          <div class="dialog-foot">
+            <button class="btn" type="button" onclick="closeAddFolder()">取消</button>
+            <button class="btn is-primary" type="button" onclick="closeAddFolder()">添加</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="window-caption">技能管理 · 4 视图（技能库 / 更新 / 收藏 / 发现） · 作用域下拉含「添加文件夹…」 · 发现 = 9 榜单 + 精选（数据取自 linkly.ai）</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var VIEW_ORDER = ['installed', 'updates', 'favorites', 'hot'];
+  function setView(name) {
+    const win = document.getElementById('appWindow');
+    win.setAttribute('data-view', name);
+    document.querySelectorAll('.review .seg button').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-view-btn') === name);
+    });
+    document.querySelectorAll('.spine-tab').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-spine') === name);
+    });
+    document.querySelectorAll('.menu').forEach(function (m) { m.classList.remove('is-open'); });
+  }
+  function toggleMenu(id) {
+    var menu = document.getElementById(id);
+    if (!menu) return;
+    var isOpen = menu.classList.contains('is-open');
+    document.querySelectorAll('.menu').forEach(function (m) { m.classList.remove('is-open'); });
+    if (!isOpen) menu.classList.add('is-open');
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.menu-wrap')) {
+      document.querySelectorAll('.menu').forEach(function (m) { m.classList.remove('is-open'); });
+    }
+  });
+
+  function setRank(name) {
+    var view = document.getElementById('rankView');
+    if (view) view.setAttribute('data-rank', name);
+    document.querySelectorAll('[data-rank-tab]').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-rank-tab') === name);
+    });
+  }
+
+  function fitWindow() {
+    var area = document.querySelector('.stage-area');
+    var win = document.getElementById('appWindow');
+    if (!area || !win) return;
+    var scale = Math.min(1, area.clientWidth / 1440, area.clientHeight / 880);
+    win.style.setProperty('--fit', String(scale));
+  }
+  window.addEventListener('resize', fitWindow);
+  fitWindow();
+
+  function openAddFolder() {
+    var dlg = document.getElementById('addFolderDialog');
+    if (dlg) dlg.hidden = false;
+    document.querySelectorAll('.menu').forEach(function (m) { m.classList.remove('is-open'); });
+  }
+  function closeAddFolder() {
+    var dlg = document.getElementById('addFolderDialog');
+    if (dlg) dlg.hidden = true;
+  }
+</script>
+</body>
+</html>

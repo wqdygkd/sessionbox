@@ -1,17 +1,15 @@
+import type { ExtensionEnvelope, ExtensionModuleId, ShellHelloOkPayload, ShellHelloPayload, ShellHelloRejectPayload } from '../../../shared/extension.ts'
+import type { FeatureBackgroundContext, FeatureDefinition, ShellConnectionState } from './types.ts'
 import {
   EDT_EXTENSION_WS_PORT_BASE,
   EDT_EXTENSION_WS_PORT_RANGE,
   EXTENSION_BRIDGE_TOKEN_FILE,
   EXTENSION_PROTOCOL_VERSION,
+
   isExtensionEnvelope,
   makeEnvelope,
-  type ExtensionEnvelope,
-  type ExtensionModuleId,
-  type ShellHelloOkPayload,
-  type ShellHelloPayload,
-  type ShellHelloRejectPayload,
+
 } from '../../../shared/extension.ts'
-import type { FeatureBackgroundContext, FeatureDefinition, ShellConnectionState } from './types.ts'
 
 const RECONNECT_ALARM = 'edt-extension-reconnect'
 const CONNECT_TIMEOUT_MS = 1200
@@ -264,7 +262,7 @@ export class ExtensionShell {
         reject(new Error(message))
       }
 
-      const connectTimer = setTimeout(() => fail('连接超时'), CONNECT_TIMEOUT_MS)
+      const connectTimer = setTimeout(fail, CONNECT_TIMEOUT_MS, '连接超时')
 
       socket.addEventListener('open', () => {
         clearTimeout(connectTimer)

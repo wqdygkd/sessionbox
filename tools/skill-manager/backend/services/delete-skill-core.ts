@@ -8,10 +8,10 @@ import type {
 } from '../../shared/skill-manager.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { createTrashSession, moveToTrash } from './executor.ts'
-import { hashSkillDirectory } from './hash.ts'
-import { appendSkillManagerHistory } from './history.ts'
-import { readSkillManagerRegistry, upsertRecord, writeSkillManagerRegistry } from './registry.ts'
+import { hashSkillDirectory } from '../core/hash.ts'
+import { createTrashSession, moveToTrash } from '../infra/executor.ts'
+import { appendSkillManagerHistory } from '../infra/history.ts'
+import { readSkillManagerRegistry, upsertRecord, writeSkillManagerRegistry } from '../infra/registry.ts'
 
 export interface DeleteSkillPaths {
   trashRoot: string

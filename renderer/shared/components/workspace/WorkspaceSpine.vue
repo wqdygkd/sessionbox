@@ -20,9 +20,6 @@ const emit = defineEmits<{
 
 <template>
   <nav class="spine" role="tablist" :aria-label="props.label">
-    <div class="spine-label">
-      {{ props.label }}
-    </div>
     <button
       v-for="item in props.items"
       :key="item.key"
@@ -53,14 +50,6 @@ const emit = defineEmits<{
   overflow: hidden;
   border-right: 1px solid var(--color-border-light);
   background: color-mix(in srgb, var(--color-fill) 70%, var(--color-raised));
-}
-
-.spine-label {
-  padding: 2px 9px 6px;
-  color: var(--color-text-tertiary);
-  font-size: 10px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.06em;
 }
 
 .spine-tab {
@@ -119,7 +108,7 @@ const emit = defineEmits<{
   flex: none;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 

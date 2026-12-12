@@ -6,13 +6,13 @@ import type {
 } from '../../shared/skill-manager.ts'
 import type { InstallPaths } from './installer-core.ts'
 import type { ProjectInstallPaths } from './project-installer.ts'
+import { readSkillManagerRegistry } from '../infra/registry.ts'
 import { scanInventoryWithDisabled } from './disabled-service.ts'
 import {
   getDefaultInstallPaths,
   getDefaultProjectInstallPaths,
   getDefaultRegistryPath,
 } from './installer.ts'
-import { readSkillManagerRegistry } from './registry.ts'
 import { forgetRemovedCore, reinstallRemovedCore } from './removed-core.ts'
 
 export interface RemovedServiceOptions {

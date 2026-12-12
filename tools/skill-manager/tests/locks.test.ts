@@ -1,6 +1,6 @@
 /* eslint-disable test/no-import-node-test -- 使用 Node 内置 test runner，避免新增 Vitest 依赖 */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -8,28 +8,41 @@ import {
   formatGlobalLock,
   parseGlobalLock,
   readGlobalLock,
-} from '../backend/locks/global-lock.ts'
+} from '../backend/core/locks/global-lock.ts'
 import {
   formatProjectLock,
   getProjectLockPath,
   parseProjectLock,
   readProjectLock,
   writeProjectLock,
-} from '../backend/locks/project-lock.ts'
+} from '../backend/core/locks/project-lock.ts'
 
-test('项目锁：真实仓库可读、版本与条目数保持、规范格式可逐字节还原', async () => {
-  const result = await readProjectLock(process.cwd())
+// 注意：这里刻意不读本仓库自己的 skills-lock.json。
+// 早先的版本断言「本仓锁里有 ask-matt」，这测的是仓库状态而不是代码——
+// 换台机器 / 换个分支就红，且会把「格式正确」和「某人装过什么」混为一谈。
+// 真正要守的不变量是：读入 → 格式化 → 逐字节还原。
+test('项目锁：写盘后可逐字节还原，版本与条目数保持', async () => {
+  const projectPath = await mkdtemp(join(tmpdir(), 'skill-manager-lock-roundtrip-'))
+  const raw = `${JSON.stringify({
+    version: 1,
+    skills: {
+      alpha: { source: 'o/r', sourceType: 'github', sourceUrl: 'https://github.com/o/r', skillPath: 'skills/a/SKILL.md', computedHash: 'h1' },
+      beta: { source: 'o/r', sourceType: 'github', computedHash: 'h2', via: 'test' },
+    },
+  }, null, 2)}\n`
+
+  await writeFile(join(projectPath, 'skills-lock.json'), raw, 'utf8')
+  const result = await readProjectLock(projectPath)
   assert.equal(result.ok, true)
   if (!result.ok) return
 
   assert.equal(result.exists, true)
-  const raw = await readFile(getProjectLockPath(process.cwd()), 'utf8')
-  const expected = JSON.parse(raw) as { version: number, skills: Record<string, unknown> }
+  const onDisk = await readFile(getProjectLockPath(projectPath), 'utf8')
+  const expected = JSON.parse(onDisk) as { version: number, skills: Record<string, unknown> }
   assert.equal(result.data.version, expected.version)
   assert.equal(Object.keys(result.data.skills).length, Object.keys(expected.skills).length)
-  assert.ok(result.data.skills['ask-matt'])
-
-  assert.equal(formatProjectLock(result.data), raw)
+  assert.ok(result.data.skills.alpha)
+  assert.equal(formatProjectLock(result.data), onDisk)
 })
 
 test('项目锁：不存在时返回空 v1，而不是错误', async () => {

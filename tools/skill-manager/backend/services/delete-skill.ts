@@ -1,7 +1,7 @@
 import type { DeleteSkillRequest, DeleteSkillResult } from '../../shared/skill-manager.ts'
+import { scanInventory } from '../core/scan/scanner.ts'
 import { deleteSkillCore } from './delete-skill-core.ts'
 import { getDefaultHistoryPath, getDefaultRegistryPath, getDefaultTrashRoot } from './installer.ts'
-import { scanInventory } from './scanner.ts'
 
 export async function deleteSkill(request: DeleteSkillRequest): Promise<DeleteSkillResult> {
   const inventory = await scanInventory()

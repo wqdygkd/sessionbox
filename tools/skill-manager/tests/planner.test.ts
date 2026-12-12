@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { readProjectLock } from '../backend/locks/project-lock.ts'
-import { hashSkillDirectory } from '../backend/services/hash.ts'
+import { hashSkillDirectory } from '../backend/core/hash.ts'
+import { readProjectLock } from '../backend/core/locks/project-lock.ts'
 import { applyUpdatePlanCore, createUpdatePlanCore, undoPlanCore } from '../backend/services/planner-core.ts'
 
 async function writeSkill(root: string, name: string, body: string): Promise<void> {
@@ -136,6 +136,64 @@ test('unreachable source never becomes a remove plan', async () => {
       createUpdatePlanCore({ scopeId: f.scope.id, groupKey: `local:${f.source}@` }, f.paths),
       /本地目录不存在|source|not-found/i,
     )
+  }
+  finally {
+    await rm(f.root, { recursive: true, force: true })
+  }
+})
+
+test('传入 catalog 时不再解析来源：源不可达也能算出计划', async () => {
+  const f = await fixture()
+  try {
+    // 把来源删掉：如果实现还去解析来源，这里会抛错
+    await rm(f.source, { recursive: true, force: true })
+    const catalog = {
+      sourceType: 'local' as const,
+      source: f.source,
+      ref: undefined,
+      resolvedRef: 'HEAD',
+      displayName: 'fixture',
+      host: '本地',
+      rootSkill: false,
+      total: 2,
+      fetchedAt: new Date().toISOString(),
+      warnings: [],
+      entries: [
+        { name: 'keep', skillPath: 'keep/SKILL.md' },
+        { name: 'change-me', skillPath: 'change-me/SKILL.md' },
+      ],
+    }
+    const plan = await createUpdatePlanCore(
+      { scopeId: f.scope.id, groupKey: `local:${f.source}@` },
+      f.paths,
+      {},
+      { catalog },
+    )
+    // 远端只剩 keep / change-me → remove-me 应判为 remove，且全程没有解析来源
+    const byName = Object.fromEntries(plan.items.map(item => [item.name, item]))
+    assert.equal(byName['remove-me'].action, 'remove')
+    assert.equal(byName['change-me'].action, 'skip')
+  }
+  finally {
+    await rm(f.root, { recursive: true, force: true })
+  }
+})
+
+test('offline 计划：源不可达也能算出删除（删除不碰远端）', async () => {
+  const f = await fixture()
+  try {
+    await rm(f.source, { recursive: true, force: true })
+    // selection = 除 remove-me 以外的全部 → remove-me 应判为 remove，且全程没有解析来源
+    const plan = await createUpdatePlanCore(
+      { scopeId: f.scope.id, groupKey: `local:${f.source}@` },
+      f.paths,
+      {},
+      { selection: ['keep', 'change-me'], offline: true },
+    )
+    const byName = Object.fromEntries(plan.items.map(item => [item.name, item]))
+    assert.equal(byName['remove-me'].action, 'remove')
+    // 远端视图为空，所以不会凭空出现 install / add 项
+    assert.equal(plan.items.some(item => item.action === 'add' || item.action === 'install'), false)
   }
   finally {
     await rm(f.root, { recursive: true, force: true })

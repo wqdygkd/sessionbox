@@ -6,8 +6,10 @@ import type {
   GlobalLockFile,
   PlanAction,
   PlanItem,
+  ProgressHooks,
   ProjectLockEntry,
   ProjectLockFile,
+  RepoGroupView,
   Scope,
   SkillManagerRecord,
   SkillManagerTrashRecord,
@@ -17,14 +19,16 @@ import type {
   UndoPlanResult,
   UpdatePlan,
 } from '../../shared/skill-manager.ts'
-import type { TrashEntry } from './executor.ts'
+import type { PlanContext } from '../core/plan/store.ts'
+import type { TrashEntry } from '../infra/executor.ts'
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, rm } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import process from 'node:process'
-import { parseGlobalLock, readGlobalLock, writeGlobalLock } from '../locks/global-lock.ts'
-import { parseProjectLock, readProjectLock, writeProjectLock } from '../locks/project-lock.ts'
-import { resolveSource } from '../sources/catalog.ts'
+import { parseGlobalLock, readGlobalLock, writeGlobalLock } from '../core/locks/global-lock.ts'
+import { parseProjectLock, readProjectLock, writeProjectLock } from '../core/locks/project-lock.ts'
+import { dropPlanFromDisk, loadPlanFromDisk, PLAN_TTL_MS, pruneExpiredPlans, savePlanToDisk } from '../core/plan/store.ts'
+import { scanScope } from '../core/scan/scanner.ts'
 import {
   commitStagedDirectory,
   createTrashSession,
@@ -35,21 +39,22 @@ import {
   removePath,
   restoreTrashEntry,
   writeTextAtomic,
-} from './executor.ts'
-import { appendSkillManagerHistory, markSkillManagerHistoryUndone, readSkillManagerHistory } from './history.ts'
+} from '../infra/executor.ts'
+import { appendSkillManagerHistory, markSkillManagerHistoryUndone, readSkillManagerHistory } from '../infra/history.ts'
+import {
+  readSkillManagerRegistry,
+  upsertGroup,
+  upsertRecord,
+  writeSkillManagerRegistry,
+} from '../infra/registry.ts'
+import { resolveSource } from '../infra/sources/catalog.ts'
 import {
   originOf,
   safeHash,
   stageCatalog,
   validateStagedSkill,
 } from './installer-core.ts'
-import {
-  readSkillManagerRegistry,
-  upsertGroup,
-  upsertRecord,
-  writeSkillManagerRegistry,
-} from './registry.ts'
-import { scanScope } from './scanner.ts'
+import { publishToLibrary } from './skill-library.ts'
 
 export interface PlanPaths {
   skillsDir: string
@@ -61,19 +66,8 @@ export interface PlanPaths {
   backupRoot: string
   projectPath?: string
   removePolicy?: 'trash' | 'keep'
-}
-
-interface PlanContext {
-  plan: UpdatePlan
-  scope: Scope
-  paths: PlanPaths
-  catalog: SourceCatalog
-  lockRaw: string
-  lockSkills: Record<string, GlobalLockEntry | ProjectLockEntry>
-  lockData: GlobalLockFile | ProjectLockFile
-  records: Record<string, SkillManagerRecord>
-  origins: Map<string, SkillManagerRecord['origin']>
-  createdAtMs: number
+  /** 技能底座（数据目录）：更新也从这里复制；未给则退回 staging 直提交 */
+  libraryRoot?: string
 }
 
 interface PreparedPlanItem {
@@ -83,8 +77,9 @@ interface PreparedPlanItem {
   contentHash: string
 }
 
+// 计划：内存热缓存 + 磁盘（cache 层）双写，重启后仍可应用。
+// 磁盘根由 handlers 注入（configurePlanStore）；未注入时退化为纯内存，单测因此无需数据目录。
 const plans = new Map<string, PlanContext>()
-const PLAN_TTL_MS = 15 * 60 * 1000
 const MAX_NAMES = 200
 const ACTIONS: PlanAction[] = ['update', 'add', 'install', 'remove', 'move', 'reinstall', 'conflict', 'ambiguous', 'unknown', 'skip']
 
@@ -145,11 +140,49 @@ function findRemote(entries: SourceCatalogEntry[], name: string, fromPath?: stri
   return { ambiguous: named.length > 1 }
 }
 
+/**
+ * 「本地视图」catalog：entries 为空，其余字段照仓库组的来源填。
+ *
+ * 给纯本地操作（删除）用：计划器因此不会把任何技能判成「远端有」，
+ * 本地有但没勾的必然落到 `remove`，而远端一次都不碰。
+ */
+function localOnlyCatalog(origin: RepoGroupView['origin'], displayName: string): SourceCatalog {
+  return {
+    sourceType: origin.sourceType,
+    source: origin.source,
+    sourceUrl: origin.sourceUrl,
+    ref: origin.ref ?? undefined,
+    resolvedRef: origin.ref ?? 'HEAD',
+    displayName,
+    host: '',
+    rootSkill: false,
+    total: 0,
+    entries: [],
+    fetchedAt: new Date().toISOString(),
+    warnings: [],
+  }
+}
+
 /** 检查一个仓库组的更新；只读，不安装。网络/权限错误向上抛出，不生成删除项。 */
 export async function createUpdatePlanCore(
   request: CheckUpdatesRequest,
   paths: PlanPaths,
+  hooks: ProgressHooks = {},
+  options: {
+    selection?: string[]
+    /** 复用调用方已经解析好的 catalog（面板打开时那份），不再解析来源 */
+    catalog?: SourceCatalog
+    /**
+     * 纯本地计划：不解析远端，catalog 用「空 entries」的本地视图。
+     *
+     * 删除走这条路：它只需要回答「这个技能在本地、要移除」，
+     * 远端有没有它、新不新都不影响结果，解析远端纯属浪费一次 `ls-remote`。
+     */
+    offline?: boolean
+  } = {},
 ): Promise<UpdatePlan> {
+  const progress = hooks.progress
+  progress?.({ phase: 'resolve', label: '读取本地状态' })
   const inventory = await scanScope(await scopeFor(request.scopeId, paths))
   const scope = inventory.scope
   const group = inventory.groups.find(item => item.key === request.groupKey)
@@ -159,7 +192,13 @@ export async function createUpdatePlanCore(
   const lock = await readLock(scope, paths)
   const registry = readSkillManagerRegistry(paths.registryPath)
   const records = registry.scopes[scope.id]?.records ?? {}
-  const catalog = await resolveSource(resolveCatalogInput(scope, paths, group.origin.source), group.origin.ref ?? undefined)
+  progress?.({ phase: 'download', label: group.origin.source })
+  // 面板传进来的 catalog 直接复用（打开面板时已解析过一次）；没传才解析来源。
+  // offline：删除这类纯本地操作，远端内容与结果无关，用空 entries 的本地视图即可。
+  const catalog = options.catalog
+    ?? (options.offline
+      ? localOnlyCatalog(group.origin, group.displayName)
+      : await resolveSource(resolveCatalogInput(scope, paths, group.origin.source), group.origin.ref ?? undefined))
   const items: PlanItem[] = []
   const localNames = new Set<string>()
 
@@ -211,6 +250,8 @@ export async function createUpdatePlanCore(
 
     const match = findRemote(catalog.entries, skill.name, fromPath)
     if (!match.entry) {
+      // 改名按「删一个 + 加一个」处理：这里出 remove，新名字会在下面的 add 循环里出现。
+      // 不引入专门的 rename 动作——那需要额外的锁重写与收藏迁移，收益远小于复杂度。
       if (match.ambiguous) {
         items.push({
           name: skill.name,
@@ -274,23 +315,48 @@ export async function createUpdatePlanCore(
     })
   }
 
+  // 改选计划：勾选集合 = 用户想要的成员关系。
+  // 与「更新计划」的区别只在成员判定：本地有但没勾 → remove；远端有且勾了 → install。
+  // 两者共用同一个事务执行器（applyUpdatePlanCore），差别只是动作集合。
+  if (options.selection) {
+    const wanted = new Set(options.selection)
+    for (const item of items) {
+      const isLocal = localNames.has(item.name)
+      if (isLocal && !wanted.has(item.name)) {
+        item.action = 'remove'
+        item.selectedByDefault = true
+        item.reasons = ['取消勾选：将移入回收站并从锁移除']
+        continue
+      }
+      if (!isLocal && item.action === 'add' && wanted.has(item.name)) {
+        item.action = 'install'
+        item.selectedByDefault = true
+        item.reasons = ['新勾选：按当前远端内容安装']
+        continue
+      }
+      if (!isLocal) item.selectedByDefault = false
+    }
+  }
+
   const summary = emptySummary()
   for (const item of items) summary[item.action] += 1
 
   const plan: UpdatePlan = {
     id: `plan_${Date.now()}_${randomBytes(4).toString('hex')}`,
-    kind: 'update',
+    kind: options.selection ? 'selection' : 'update',
     scopeId: scope.id,
     groupKey: group.key,
     createdAt: new Date().toISOString(),
     resolvedRef: catalog.resolvedRef,
     commitSha: catalog.commitSha,
+    remoteTotal: catalog.entries.length,
+    localTotal: localNames.size,
     items,
     summary,
     warnings: catalog.warnings,
   }
 
-  plans.set(plan.id, {
+  const context: PlanContext = {
     plan,
     scope,
     paths,
@@ -301,7 +367,11 @@ export async function createUpdatePlanCore(
     records,
     origins: new Map(),
     createdAtMs: Date.now(),
-  })
+  }
+  plans.set(plan.id, context)
+  await savePlanToDisk(context)
+  await pruneExpiredPlans()
+  progress?.({ phase: 'done', label: `${plan.items.length} 项`, current: plan.items.length, total: plan.items.length })
   return plan
 }
 
@@ -331,14 +401,26 @@ async function scopeFor(scopeId: string, paths: PlanPaths): Promise<Scope> {
   }
 }
 
-function getContext(planId: string): PlanContext {
-  const context = plans.get(planId)
-  if (!context) throw planError('plan-not-found', '计划不存在或服务已重启，请重新检查更新')
-  if (Date.now() - context.createdAtMs > PLAN_TTL_MS) {
-    plans.delete(planId)
+async function getContext(planId: string): Promise<PlanContext> {
+  const cached = plans.get(planId)
+  if (cached) {
+    if (Date.now() - cached.createdAtMs > PLAN_TTL_MS) {
+      plans.delete(planId)
+      await dropPlanFromDisk(planId)
+      throw planError('plan-expired', '计划已过期，请重新检查更新')
+    }
+    return cached
+  }
+
+  // 重启后内存里没有，但磁盘上还在（cache 层，可被清缓存带走）
+  const stored = await loadPlanFromDisk(planId)
+  if (!stored) throw planError('plan-not-found', '计划不存在或已被清理，请重新检查更新')
+  if (Date.now() - stored.createdAtMs > PLAN_TTL_MS) {
+    await dropPlanFromDisk(planId)
     throw planError('plan-expired', '计划已过期，请重新检查更新')
   }
-  return context
+  plans.set(planId, stored)
+  return stored
 }
 
 function findAllRemote(catalog: SourceCatalog, item: PlanItem): SourceCatalogEntry {
@@ -353,8 +435,10 @@ function findAllRemote(catalog: SourceCatalog, item: PlanItem): SourceCatalogEnt
 export async function applyUpdatePlanCore(
   request: ApplyPlanRequest,
   paths?: PlanPaths,
+  hooks: ProgressHooks = {},
 ): Promise<ApplyPlanResult> {
-  const context = getContext(request.planId)
+  const progress = hooks.progress
+  const context = await getContext(request.planId)
   if (paths && paths.projectPath !== context.paths.projectPath) throw planError('scope-mismatch', '计划 scope 不一致')
   const plan = context.plan
   const requested = unique(Array.isArray(request.names) ? request.names : [])
@@ -362,7 +446,13 @@ export async function applyUpdatePlanCore(
   if (requested.length > MAX_NAMES) throw planError('too-many-names', `一次最多处理 ${MAX_NAMES} 个技能`)
 
   const selected = plan.items.filter(item => requested.includes(item.name))
-  const updates = selected.filter(item => item.action === 'update' || item.action === 'move' || item.action === 'reinstall')
+  const updates = selected.filter(item =>
+    item.action === 'update'
+    || item.action === 'move'
+    || item.action === 'reinstall'
+    || item.action === 'install'
+    // 勾上「远端有、本地没有」的技能 = 安装它（普通更新流程就该能这么用）
+    || item.action === 'add')
   const removals = selected.filter(item => item.action === 'remove')
   const skipped = requested.filter(name => !updates.some(item => item.name === name) && !removals.some(item => item.name === name))
   if (updates.length === 0 && removals.length === 0) throw planError('no-actionable', '选中的技能没有可执行动作')
@@ -370,10 +460,19 @@ export async function applyUpdatePlanCore(
   const lock = await readLock(context.scope, context.paths)
   if (lock.raw !== context.lockRaw) throw planError('lock-changed', '锁文件已被其他工具修改，请刷新后重试')
 
-  const sourceInput = resolveCatalogInput(context.scope, context.paths, context.catalog.source)
-  const fresh = await resolveSource(sourceInput, context.catalog.ref ?? undefined)
-  if (plan.commitSha && fresh.commitSha && plan.commitSha !== fresh.commitSha) {
-    throw planError('source-changed', '远端在检查后已经变化，请重新检查更新')
+  // 只有「要下载内容」的动作才需要碰远端；纯删除（updates 为空）直接用计划里
+  // 已经解析好的 catalog，省掉一次 ls-remote（远端变了还要 fetch），删除因此不再等网络。
+  let fresh: SourceCatalog
+  if (updates.length > 0) {
+    const sourceInput = resolveCatalogInput(context.scope, context.paths, context.catalog.source)
+    progress?.({ phase: 'resolve', label: sourceInput })
+    fresh = await resolveSource(sourceInput, context.catalog.ref ?? undefined)
+    if (plan.commitSha && fresh.commitSha && plan.commitSha !== fresh.commitSha) {
+      throw planError('source-changed', '远端在检查后已经变化，请重新检查更新')
+    }
+  }
+  else {
+    fresh = context.catalog
   }
 
   const stagingRoot = join(context.paths.stagingRoot, `plan_${Date.now()}_${randomBytes(3).toString('hex')}`)
@@ -386,14 +485,32 @@ export async function applyUpdatePlanCore(
 
   try {
     await mkdir(stagingRoot, { recursive: true })
-    if (updates.length > 0) await stageCatalog(fresh, updates.map(item => item.name), stagingRoot, staged)
-    for (const item of updates) {
-      const entry = findAllRemote(fresh, item)
-      if (item.toFolderSha && entry.folderSha && item.toFolderSha !== entry.folderSha) {
-        throw planError('source-changed', `远端技能已变化：${item.name}，请重新检查更新`)
+    // 先把每个待处理项解析成远端条目（toPath 优先、name 兜底），再统一下载。
+    // 顺序很关键：反过来做的话，「远端已经没有这个技能」会被误报成
+    // staging-missing（暂存目录里找不到），真正的原因（名字对不上 / 条目消失）被埋掉。
+    const targets = updates.map(item => ({ item, entry: findAllRemote(fresh, item) }))
+    for (const target of targets) {
+      if (target.item.toFolderSha && target.entry.folderSha && target.item.toFolderSha !== target.entry.folderSha) {
+        throw planError('source-changed', `远端技能已变化：${target.item.name}，请重新检查更新`)
       }
-      const stagingDir = staged.get(item.name)
-      if (!stagingDir) throw planError('staging-missing', `未生成暂存目录：${item.name}`)
+    }
+    if (targets.length > 0) {
+      progress?.({ phase: 'download', label: fresh.displayName, current: 0, total: targets.length })
+      await stageCatalog(
+        fresh,
+        targets.map(target => target.item.name),
+        stagingRoot,
+        staged,
+        targets.map(target => target.entry),
+      )
+    }
+    for (const { item, entry } of targets) {
+      progress?.({ phase: 'validate', label: item.name, current: prepared.length + 1, total: updates.length })
+      // 条目名与计划名可能不同（改名 / frontmatter 名不同），两个键都查
+      const stagingDir = staged.get(entry.name) ?? staged.get(item.name)
+      if (!stagingDir) {
+        throw planError('staging-missing', `未生成暂存目录：${item.name}（远端路径 ${entry.skillPath}）`)
+      }
       const contentHash = await validateStagedSkill(stagingDir, item.name, entry, warnings)
       prepared.push({ item, entry, stagingDir, contentHash })
     }
@@ -410,15 +527,24 @@ export async function applyUpdatePlanCore(
     }
 
     for (const preparedItem of prepared) {
+      progress?.({ phase: 'commit', label: preparedItem.item.name, current: changed.length + 1, total: prepared.length + removals.length })
       const { entry, stagingDir } = preparedItem
       const name = preparedItem.item.name
       const target = join(context.paths.skillsDir, name)
       const info = await lstat(target).catch(() => null)
       if (info?.isSymbolicLink()) throw planError('unsafe-symlink', `目标是符号链接，拒绝覆盖：${name}`)
+      // 先更新底座，目标目录再从底座复制（数据目录是内容来源）
+      const sourceDir = context.paths.libraryRoot
+        ? await publishToLibrary(context.paths.libraryRoot, name, stagingDir, {
+            source: fresh.source,
+            ref: fresh.ref ?? undefined,
+            contentHash: preparedItem.contentHash,
+          })
+        : stagingDir
       let trashed: TrashEntry | undefined
       if (await exists(target)) trashed = await moveToTrash(session, target, name, originOf(fresh, entry), await safeHash(target))
       try {
-        await commitStagedDirectory(stagingDir, context.paths.skillsDir, name, operationId)
+        await commitStagedDirectory(sourceDir, context.paths.skillsDir, name, operationId)
       }
       catch (error) {
         if (trashed) await restoreTrashEntry(trashed).catch(() => {})
@@ -431,6 +557,7 @@ export async function applyUpdatePlanCore(
     if (beforeWrite.raw !== context.lockRaw) throw planError('lock-changed', '锁文件在应用计划时被修改，已回滚')
 
     const now = new Date().toISOString()
+    progress?.({ phase: 'lock' })
     const nextLock = buildNextLock(context, prepared, removals, now)
     const lockRaw = context.scope.kind === 'global'
       ? await writeGlobalLock(nextLock as GlobalLockFile, context.paths.lockPath)
@@ -481,6 +608,10 @@ export async function applyUpdatePlanCore(
       warnings.push(`history 写入失败：${(error as Error).message}`)
     }
 
+    progress?.({ phase: 'done', label: `${updatedNames.length + removedNames.length} 项`, current: updatedNames.length + removedNames.length, total: updatedNames.length + removedNames.length })
+    // 应用成功后计划作废：既清内存也清磁盘，避免同一份计划被重复应用
+    plans.delete(plan.id)
+    await dropPlanFromDisk(plan.id)
     return {
       operationId,
       planId: plan.id,
@@ -737,9 +868,4 @@ export async function undoPlanCore(
   markSkillManagerHistoryUndone(entry.id, paths.historyPath)
 
   return { historyId: entry.id, restored: entries.map(item => item.name), lockPath: paths.lockPath, warnings }
-}
-
-/** 测试/服务重启时清空内存计划。 */
-export function clearUpdatePlans(): void {
-  plans.clear()
 }

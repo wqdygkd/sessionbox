@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { resolveGitCatalog } from '../backend/infra/sources/git.ts'
+import { parseSourceInput } from '../backend/infra/sources/parse.ts'
 import { installSkillsToProject } from '../backend/services/project-installer.ts'
-import { resolveGitCatalog } from '../backend/sources/git.ts'
-import { parseSourceInput } from '../backend/sources/parse.ts'
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-C', cwd, ...args], {

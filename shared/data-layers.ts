@@ -124,6 +124,9 @@ export const DATA_LAYER_ENTRIES: readonly DataLayerEntry[] = [
   { id: 'skill-manager.credentials', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/credentials.json', label: '按 host 保存的 PAT（safeStorage 信封）', backup: 'include', clean: 'never', sensitive: true },
   { id: 'skill-manager.history', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/history.json', label: '技能操作历史', backup: 'optional', clean: 'never' },
   { id: 'skill-manager.lock-backups', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/lock-backups', label: '写锁前快照', backup: 'include', clean: 'never' },
+  { id: 'skill-manager.write-lock', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/.write.lock', label: '写操作串行化锁（瞬时）', backup: 'never', clean: 'never' },
+  { id: 'skill-manager.curated', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/curated.json', label: '精选清单（本地推荐）', backup: 'include', clean: 'never' },
+  { id: 'skill-manager.folders', toolId: 'skill-manager', layer: 'config', relativePath: 'skill-manager/folders.json', label: '已添加的技能根目录（folder 作用域）', backup: 'include', clean: 'never' },
   { id: 'wxp-enhancer.config', toolId: 'wxp-enhancer', layer: 'config', relativePath: 'wxp-enhancer/config.json', label: '注入设置', backup: 'include', clean: 'never' },
   { id: 'wxp-enhancer.data-cache', toolId: 'wxp-enhancer', layer: 'config', relativePath: 'wxp-enhancer/data-cache.json', label: '采集的登录态（密文）与链接收藏（明文）', backup: 'include', clean: 'never', sensitive: true },
   { id: 'tweb-cache.config', toolId: 'tweb-cache', layer: 'config', relativePath: 'tweb-cache/config.json', label: '站点端口（tweb 前端）', backup: 'include', clean: 'never' },
@@ -149,6 +152,7 @@ export const DATA_LAYER_ENTRIES: readonly DataLayerEntry[] = [
   { id: 'tweb-cache.trash', toolId: 'tweb-cache', layer: 'assets', relativePath: 'tweb-cache/trash', label: '回收站（tweb 前端，默认保留 30 天）', backup: 'manifest-only', clean: 'never' },
   { id: 'skill-manager.trash', toolId: 'skill-manager', layer: 'assets', relativePath: 'skill-manager/trash', label: '技能回收站（manifest + 被移除目录）', backup: 'manifest-only', clean: 'never' },
   { id: 'skill-manager.disabled', toolId: 'skill-manager', layer: 'assets', relativePath: 'skill-manager/disabled', label: '已禁用技能目录（可恢复）', backup: 'include', clean: 'never' },
+  { id: 'skill-manager.library', toolId: 'skill-manager', layer: 'assets', relativePath: 'skill-manager/library', label: '技能底座（安装到全局/项目都从这里复制）', backup: 'include', clean: 'never' },
   { id: 'pikpak-get.downloads', toolId: 'pikpak-get', layer: 'assets', relativePath: 'pikpak-get', label: '本机下载库', backup: 'include', clean: 'never' },
 
   // ── 会话层（Chromium 拥有；relativePath '.' 表示层根本身）──
@@ -165,9 +169,11 @@ export const DATA_LAYER_ENTRIES: readonly DataLayerEntry[] = [
   // 已下载完成的安装包 / 离线包：磁盘占用大，但**不是可再生缓存**，重下要再花一次流量和时间。
   // 历史记录（offline-pack/history.json）直接指向这里，清缓存删掉就会全部变成「文件已缺失」。
   { id: 'offline-pack.downloads', toolId: 'offline-pack', layer: 'cache', relativePath: 'offline-pack/downloads', label: '下载的离线包（成品，不随清缓存删除）', backup: 'never', clean: 'never' },
-  { id: 'skill-manager.repos', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/repos', label: '远端仓库快照与 tarball 缓存', backup: 'never', clean: 'always' },
+  { id: 'skill-manager.repos', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/repos', label: '远端仓库工作树缓存（按 host/owner/repo）', backup: 'never', clean: 'always' },
+  { id: 'skill-manager.plans', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/plans', label: '更新计划（可重算，用于重启后仍可应用）', backup: 'never', clean: 'always' },
   { id: 'skill-manager.staging', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/staging', label: '安装暂存区', backup: 'never', clean: 'always' },
   { id: 'skill-manager.tmp', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/tmp', label: '安装临时目录', backup: 'never', clean: 'always' },
+  { id: 'skill-manager.discover', toolId: 'skill-manager', layer: 'cache', relativePath: 'skill-manager/discover', label: '发现榜单缓存（linkly CSV 快照，可重拉）', backup: 'never', clean: 'always' },
   { id: 'tweb-cache.objects', toolId: 'tweb-cache', layer: 'cache', relativePath: 'tweb-cache/objects', label: '资源对象（tweb 前端，按哈希去重）', backup: 'never', clean: 'always', integrity: 'index-prune' },
   { id: 'tweb-cache.tmp', toolId: 'tweb-cache', layer: 'cache', relativePath: 'tweb-cache/tmp', label: '下载临时文件（tweb 前端）', backup: 'never', clean: 'always' },
   { id: 'tweb-cache.diagnostics', toolId: 'tweb-cache', layer: 'cache', relativePath: 'tweb-cache/diagnostics', label: '诊断包（tweb 前端）', backup: 'never', clean: 'always' },

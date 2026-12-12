@@ -65,6 +65,7 @@
   tweb-cache/messages/…                # 消息级缓存（manifest + message.md + 媒体）
   tweb-cache/trash/…                   # 回收站
   skill-manager/disabled/…             # 已禁用技能（按 scopeId）
+  skill-manager/library/…              # 技能底座：安装到全局/项目都从这里复制
   skill-manager/trash/…                # 技能回收站（manifest + 技能目录）
 ```
 
@@ -91,7 +92,7 @@
 | workbuddy2api-panel | `config/workbuddy2api-panel/{manifest,app-settings}.json`、`run/` | `session/Partitions/workbuddy2api-panel/` | `cache/workbuddy2api-panel/{downloads,runtime}` | — |
 | outlook-register | `config/outlook-register/{accounts,draft,settings}.json` | `session/Partitions/outlook-register-<id>/` | — | — |
 | wxp-enhancer | `config/wxp-enhancer/{config,data-cache}.json` | 目标微信自己的 profile（外部） | — | — |
-| skill-manager | `config/skill-manager/{settings,registry,history,projects,favorites,presets,credentials}.json`、`lock-backups/` | — | `cache/skill-manager/{repos,staging,tmp}` | `<assets>/skill-manager/{disabled,trash}` |
+| skill-manager | `config/skill-manager/{settings,registry,history,projects,favorites,presets,credentials}.json`、`lock-backups/` | — | `cache/skill-manager/{repos,staging,tmp}` | `<assets>/skill-manager/{disabled,library,trash}` |
 | id-card-generator | 无持久化 | — | — | — |
 | 应用壳 | `config/app/{window-bounds,ui-preferences}.json` | `session/Local Storage`（页签、镜像） | `cache/app/`、`cache/import-rollback/` | — |
 

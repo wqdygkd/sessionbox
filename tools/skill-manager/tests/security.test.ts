@@ -1,9 +1,9 @@
 /* eslint-disable test/no-import-node-test -- Node 内置 test runner，避免新增依赖 */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseGlobalLock } from '../backend/locks/global-lock.ts'
-import { parseProjectLock } from '../backend/locks/project-lock.ts'
-import { parseSourceInput } from '../backend/sources/parse.ts'
+import { parseGlobalLock } from '../backend/core/locks/global-lock.ts'
+import { parseProjectLock } from '../backend/core/locks/project-lock.ts'
+import { parseSourceInput } from '../backend/infra/sources/parse.ts'
 
 test('来源解析拒绝以 - 开头的来源与 ref', () => {
   assert.throws(() => parseSourceInput('--upload-pack=evil'), /来源不能以 - 开头/)

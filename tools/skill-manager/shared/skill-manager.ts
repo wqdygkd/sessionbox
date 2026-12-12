@@ -28,7 +28,7 @@ export type SkillState
     | 'shadowed'
     | 'unknown'
 
-export type ScopeKind = 'global' | 'project'
+export type ScopeKind = 'global' | 'project' | 'folder'
 
 export interface Scope {
   id: string
@@ -161,9 +161,12 @@ export interface ReadSkillResult {
 
 /** 远端/本地来源里的一个技能；只描述目录，不代表已安装。 */
 export interface SourceCatalogEntry {
+  /** 安装名 = 目录名（唯一身份键之一，见 skillPath） */
   name: string
   skillPath: string
   description?: string
+  /** SKILL.md frontmatter 里写的名字；只用于展示，**不参与身份判定 */
+  frontmatterName?: string
   folderSha?: string
 }
 
@@ -233,12 +236,17 @@ export interface PlanItem {
 
 export interface UpdatePlan {
   id: string
-  kind: 'update'
+  /** update = 只更已选中；selection = 仓库面板改选（含安装与卸载）；preset = 应用预设 */
+  kind: 'update' | 'selection' | 'preset'
   scopeId: string
   groupKey: string
   createdAt: string
   resolvedRef: string
   commitSha?: string
+  /** 远端这次解析出多少个技能 */
+  remoteTotal?: number
+  /** 本地这个仓库组装了几个 */
+  localTotal?: number
   items: PlanItem[]
   summary: Record<PlanAction, number>
   warnings: string[]
@@ -247,6 +255,21 @@ export interface UpdatePlan {
 export interface CheckUpdatesRequest {
   scopeId: string
   groupKey: string
+}
+
+/**
+ * 仓库技能面板的一次「改选」：只传技能名，路径与内容由后端按来源解析。
+ * 勾选 = 期望装上的成员关系：新勾的会安装，取消勾的会移入回收站。
+ */
+export interface SelectionPlanRequest {
+  scopeId: string
+  groupKey: string
+  selectedNames: string[]
+}
+
+export interface SelectionApplyRequest {
+  planId: string
+  names: string[]
 }
 
 export interface ApplyPlanRequest {
@@ -287,17 +310,23 @@ export interface SkillManagerTrashRecord {
 }
 
 export const SKILL_MANAGER_CHANNELS = {
-  GET_OVERVIEW: 'skill-manager:get-overview',
   SCAN: 'skill-manager:scan',
-  LIST_SKILLS: 'skill-manager:list-skills',
   READ_SKILL: 'skill-manager:read-skill',
   RESOLVE_SOURCE: 'skill-manager:resolve-source',
   REPO_CATALOG: 'skill-manager:repo-catalog',
+  PREVIEW_SELECTION: 'skill-manager:preview-selection',
+  APPLY_SELECTION: 'skill-manager:apply-selection',
   INSTALL_SKILLS: 'skill-manager:install-skills',
   PROJECTS_LIST: 'skill-manager:projects-list',
   PROJECTS_ADD: 'skill-manager:projects-add',
   PROJECTS_REMOVE: 'skill-manager:projects-remove',
   PROJECTS_RESCAN: 'skill-manager:projects-rescan',
+  /** 打开系统目录选择器，返回选中路径（用户取消返回 null）。手输路径作为兜底。 */
+  PROJECTS_PICK: 'skill-manager:projects-pick',
+  FOLDERS_LIST: 'skill-manager:folders-list',
+  FOLDERS_ADD: 'skill-manager:folders-add',
+  FOLDERS_REMOVE: 'skill-manager:folders-remove',
+  FOLDERS_PICK: 'skill-manager:folders-pick',
   CHECK_UPDATES: 'skill-manager:check-updates',
   APPLY_PLAN: 'skill-manager:apply-plan',
   UNDO_PLAN: 'skill-manager:undo-plan',
@@ -327,7 +356,49 @@ export const SKILL_MANAGER_CHANNELS = {
   REMOVED_FORGET: 'skill-manager:removed-forget',
   ADOPT_SKILL: 'skill-manager:adopt-skill',
   DELETE_SKILL: 'skill-manager:delete-skill',
+  UNINSTALL_SKILL: 'skill-manager:uninstall-skill',
+  DISCOVER_LIST: 'skill-manager:discover-list',
+  DISCOVER_REFRESH: 'skill-manager:discover-refresh',
+  CURATED_LIST: 'skill-manager:curated-list',
+  CURATED_ADD: 'skill-manager:curated-add',
+  CURATED_REMOVE: 'skill-manager:curated-remove',
+  /** 主进程 → 渲染层的单向推送；键名必须以 EVENT_ 开头，preload 只按这个前缀放行监听。 */
+  EVENT_PROGRESS: 'skill-manager:event-progress',
 } as const
+
+/**
+ * 长任务进度。`phase` 是有限的阶段词表（不是自由文本），渲染层据此决定显示什么；
+ * 后端只在真正有推进的地方发事件，不要为「凑进度」编造百分比。
+ */
+export type ProgressPhase
+  = | 'resolve'
+    | 'download'
+    | 'extract'
+    | 'validate'
+    | 'trash'
+    | 'commit'
+    | 'lock'
+    | 'registry'
+    | 'done'
+    | 'error'
+
+export interface ProgressNotice {
+  phase: ProgressPhase
+  /** 当前对象（技能名 / 仓库 / 阶段说明），可直接展示 */
+  label?: string
+  current?: number
+  total?: number
+}
+
+export interface ProgressEvent extends ProgressNotice {
+  operationId: string
+  at: string
+}
+
+/** 后端内部传递的进度回调；主进程把它绑定到某个 webContents 与 operationId。 */
+export interface ProgressHooks {
+  progress?: (notice: ProgressNotice) => void
+}
 
 export const PROJECT_LOCK_VERSION = 1
 /** 上游 skills CLI 已使用 v2；两种版本字段兼容，读入后按原版本写回。 */
@@ -532,6 +603,12 @@ export interface DeleteSkillRequest {
   name: string
 }
 
+/** 卸载一个已托管技能：目录进回收站 + 删锁条目 + 移出选择集 + 写墓碑（可撤销）。 */
+export interface UninstallSkillRequest {
+  scopeId: string
+  name: string
+}
+
 export interface DeleteSkillResult {
   scopeId: string
   name: string
@@ -586,6 +663,19 @@ export interface ProjectRecord {
 export interface ProjectRegistry {
   version: 1
   projects: ProjectRecord[]
+}
+
+/** 用户添加的任意技能根目录：直接扫描该目录（不是 <dir>/.agents/skills），无锁，技能按未托管处理。 */
+export interface FolderRecord {
+  id: string
+  name: string
+  path: string
+  addedAt: string
+}
+
+export interface FolderRegistry {
+  version: 1
+  folders: FolderRecord[]
 }
 
 export interface SkillManagerHistoryEntry {
@@ -881,4 +971,101 @@ export interface PresetsExportResult {
 
 export interface PresetsImportRequest {
   raw: string
+}
+
+/* ── 发现（榜单）与精选 ──────────────────────────────────────────────── */
+
+export type DiscoverBoardKey
+  = 'overall' // 综合 100（best-100.csv，按 WIS）
+    | 'installs' // 安装量（top-installs.csv）
+    | 'trending' // 本周趋势（trending-7d.csv）
+    | 'discussed' // 社区热度（social-buzz.csv）
+    | 'active' // 维护活跃（most-active.csv）
+    | 'official' // 官方（official-100.csv）
+    | 'rising' // 新星（rising-stars.csv）
+    | 'repos' // 热门仓库（top-repos.csv）
+    | 'vendors' // 发布者（official-vendors.csv）
+
+/** 一条榜单行。不同榜单用到的字段不同，未用字段为 undefined。 */
+export interface DiscoverRow {
+  rank: number
+  name: string
+  /** 副行：发布方·平台 或 仓库/发布者描述 */
+  sub?: string
+  publisher?: string
+  platform?: string
+  /** 官方榜的认证方（skillhub / skills.sh / clawhub） */
+  certified?: string
+  /** 安装/下载量（归一化后的数值，已聚合多平台） */
+  install?: number | null
+  /** Worth-Installing Score（综合 100） */
+  wis?: number | null
+  /** 平台覆盖：A 三平台 / B 两平台 / C 一平台 */
+  coverage?: string
+  /** 本周趋势：本周 / 上周 / 变化 */
+  week?: number | null
+  prevWeek?: number | null
+  change?: string
+  /** 社区热度分平台提及 */
+  x?: number | null
+  hn?: number | null
+  bluesky?: number | null
+  githubMentions?: number | null
+  interaction?: number | null
+  /** 维护活跃 */
+  lastRelease?: string
+  versions?: number | null
+  /** 新星首次出现 */
+  firstSeen?: string
+  /** 热门仓库 */
+  stars?: number | null
+  starToday?: number | null
+  skillsCount?: number | null
+  tags?: string[]
+  /** 发布者 */
+  tracked?: number | null
+  totalInstalls?: number | null
+  /** 安装来源（用于「安装」按钮解析来源），缺失则不可安装 */
+  origin?: SkillOrigin
+}
+
+export interface DiscoverBoard {
+  key: DiscoverBoardKey
+  label: string
+  note: string
+  rows: DiscoverRow[]
+  fetchedAt: string
+  source: string
+  /** 抓取/解析失败时的提示；有值则 rows 为空或为上次缓存 */
+  error?: string
+}
+
+export interface DiscoverView {
+  fetchedAt: string
+  source: string
+  boards: Record<DiscoverBoardKey, DiscoverBoard>
+}
+
+/** 精选清单：本地维护，独立于收藏。key = skillOriginKey(origin)。 */
+export interface CuratedEntry {
+  key: string
+  name: string
+  note?: string
+  origin: SkillOrigin
+  addedAt: string
+}
+
+export interface CuratedFile {
+  version: 1
+  entries: Record<string, CuratedEntry>
+}
+
+export interface CuratedAddRequest {
+  name: string
+  note?: string
+  origin: SkillOrigin
+}
+
+export interface CuratedRemoveRequest {
+  key: string
 }
